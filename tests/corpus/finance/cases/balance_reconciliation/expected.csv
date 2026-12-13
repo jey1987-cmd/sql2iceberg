@@ -1,0 +1,4 @@
+category,row_count,accounts,total_abs_diff,max_abs_diff
+differs,5,5,1000.01,250.00
+matched,2427,40,0.00,0.00
+missing_snapshot,8,8,0.00,0.00

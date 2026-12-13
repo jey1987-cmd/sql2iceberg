@@ -1,0 +1,28 @@
+format_version: 1
+id: dedup_transactions_latest
+domain: finance
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- SELECT * with QUALIFY
+- ROW_NUMBER dedup
+- COUNT_IF
+- IFF
+- PARSE_JSON
+- VARIANT path access (:) with nested path
+- 'cast with ::'
+- NULL versus empty string
+- MIN/MAX date
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- Reference codes are NULL in some rows and '' in others; both engines treat '' as a value, not NULL, and the two counts are reported separately.
+- 'JSON: metadata_json is text parsed with PARSE_JSON in Snowflake and read with json_extract_string in DuckDB. The data has no JSON null values (keys are either present with a string value or absent), so a VARIANT null versus SQL NULL difference cannot occur. A missing key giving NULL on the Snowflake side is an assumption that was not verified against the Snowflake documentation here; the DuckDB side was checked on this data.'
+- Late-arriving rows change status, amount or is_deleted, so counts by (txn_type, status) differ from a plain row count on the landing table. Zero amounts (waived fees) and negative amounts are counted separately.

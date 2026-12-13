@@ -1,0 +1,30 @@
+format_version: 1
+id: fee_pivot_by_currency
+domain: finance
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- QUALIFY
+- ROW_NUMBER dedup
+- IFF
+- conditional aggregation
+- pivot-style columns
+- COUNT_IF
+- ROUND on DECIMAL
+- ABS
+- DATE_TRUNC
+- CAST AS DATE
+- GROUP BY
+- DECIMAL literal comparison
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE.
+- 'ROUND ties: Snowflake rounds half away from zero for decimals (https://docs.snowflake.com/en/sql-reference/functions/round) and DuckDB does too (https://duckdb.org/docs/stable/sql/functions/numeric). fee_calc = ROUND(ABS(amount) * fee_rate, 2) is an exact DECIMAL product; 77 of the 1458 posted purchases are exact half-way ties (for example 100.00 at a rate of 0.00125 gives 0.125) and are kept on purpose. Both engines use exact DECIMAL multiplication here, so they agree on every tie.'
+- 'billed_mismatch is not zero: late-arriving rows can correct the amount but keep the old billed fee_amount. That is a property of the data, not a conversion artifact.'
+- JPY amounts are multiples of 50, which makes ties common in the JPY column.

@@ -1,0 +1,30 @@
+format_version: 1
+id: status_asof_buckets
+domain: finance
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- SCD2 as-of join with BETWEEN
+- LAG window
+- COALESCE
+- DATEDIFF day
+- CASE bucketing
+- COUNT DISTINCT
+- COUNT_IF
+- IFF
+- MIN/MAX date
+- GROUP BY
+- SUM DECIMAL
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- DATEDIFF('day', valid_from, posting_date) counts day boundaries (https://docs.snowflake.com/en/sql-reference/functions/datediff); the oracle subtracts the two DATE values, which is the same whole-day count.
+- Status periods are contiguous and cover every posting date (the first period starts at opened_on, before all transactions; the last ends 9999-12-31), so the BETWEEN join returns exactly one row per transaction and no amount is counted twice.
+- The oracle finds the previous status by joining the period that ended the day before, instead of LAG; for accounts with one period both give 'none'.
+- Transactions posted while an account is frozen or after it is closed are part of the data on purpose (they appear in the frozen/closed rows).

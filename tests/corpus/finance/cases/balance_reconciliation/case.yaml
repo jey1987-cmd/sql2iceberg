@@ -1,0 +1,30 @@
+format_version: 1
+id: balance_reconciliation
+domain: finance
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- LEFT JOIN
+- CROSS JOIN with calendar (dim_date) spine
+- SUM window ROWS UNBOUNDED PRECEDING
+- INTERSECT
+- EXCEPT
+- UNION ALL
+- ABS
+- COALESCE
+- COUNT DISTINCT
+- DECIMAL arithmetic
+- DATE range BETWEEN
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- 'Planted data: 6 account-days have a wrong first snapshot that is later corrected (the latest row matches), 5 have a wrong value with no correction (reported as ''differs''; one differs by 0.01), 8 snapshots are missing (''missing_snapshot''), and about 1% of rows are exact retransmits. After taking the latest row per (account_id, balance_date) the counts are 2427 matched, 5 differs, 8 missing.'
+- INTERSECT and EXCEPT compare whole rows (account, date, balance) with exact DECIMAL equality; NULLs do not occur in these inputs. Money columns are DECIMAL(16,2) or wider and never go through DOUBLE.
+- The oracle computes each expected balance as a direct sum of posted transactions up to the day (no window frame) and classifies rows with joins/anti-joins instead of set operators.
+- Window bounds are DATE comparisons against string literals ('2025-05-01'), which both engines coerce to DATE.

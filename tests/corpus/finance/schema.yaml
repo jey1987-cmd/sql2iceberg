@@ -1,0 +1,157 @@
+format_version: 1
+domain: finance
+seed: 20261214
+description: Synthetic retail-banking style data (accounts, transactions, FX rates, balances). All names and values are made up.
+# types: bigint, int, double, boolean, date, timestamp (no time zone, microseconds), varchar, decimal(p,s)
+# JSON documents are stored as varchar (text), the way a VARIANT column arrives over a connector.
+# Amounts in transactions are signed: money leaving the account is negative.
+tables:
+  dim_date:
+    primary_key: [date_key]
+    foreign_keys: []
+    columns:
+      date_key: int
+      full_date: date
+      year: int
+      quarter: int
+      month: int
+      month_name: varchar
+      day_of_month: int
+      day_of_week: int          # 1 = Monday ... 7 = Sunday
+      is_weekend: boolean
+      is_month_end: boolean
+  customers:
+    description: landing table; the same customer_id can appear more than once (late-arriving updates); soft deletes
+    primary_key: [customer_row_id]
+    foreign_keys: []
+    columns:
+      customer_row_id: bigint
+      customer_id: bigint
+      first_name: varchar
+      last_name: varchar
+      email: varchar
+      phone: varchar              # NULL and '' both occur
+      country_code: varchar
+      segment: varchar            # sparse
+      kyc_level: int
+      risk_rating: varchar
+      birth_date: date
+      signup_ts: timestamp
+      loaded_at: timestamp
+      is_deleted: boolean
+  accounts:
+    primary_key: [account_id]
+    foreign_keys:
+      - {columns: [customer_id], references: customers.customer_id}
+    columns:
+      account_id: bigint
+      customer_id: bigint
+      account_type: varchar       # checking, savings, credit, brokerage
+      currency: varchar
+      opened_on: date
+      closed_on: date
+      opening_balance: decimal(14,2)   # balance before the first transaction (2024-01-01)
+      interest_rate: decimal(7,4)
+      iban: varchar               # NULL and '' both occur
+      nickname: varchar           # NULL and '' both occur
+      is_joint: boolean
+      branch_code: varchar
+  account_status_history:
+    description: SCD2, one row per status period; valid_to is 9999-12-31 for the open period
+    primary_key: [account_id, valid_from]
+    foreign_keys:
+      - {columns: [account_id], references: accounts.account_id}
+    columns:
+      account_id: bigint
+      status: varchar
+      valid_from: date
+      valid_to: date
+      is_current: boolean
+  merchants:
+    primary_key: [merchant_id]
+    foreign_keys: []
+    columns:
+      merchant_id: bigint
+      name: varchar               # padded, mixed case, unicode
+      category: varchar
+      country_code: varchar
+      risk_tier: varchar          # NULL and '' both occur
+      onboarded_on: date
+      is_active: boolean
+  transactions:
+    description: wide landing table; txn_id can repeat (late-arriving updates, retransmits); soft deletes; keep the latest row per txn_id
+    primary_key: [txn_row_id]
+    foreign_keys:
+      - {columns: [account_id], references: accounts.account_id}
+      - {columns: [merchant_id], references: merchants.merchant_id}
+    columns:
+      txn_row_id: bigint
+      txn_id: bigint
+      account_id: bigint
+      merchant_id: bigint
+      txn_ts: timestamp
+      posting_date: date
+      settlement_date: date
+      txn_type: varchar           # purchase, refund, fee, transfer_in, transfer_out, interest, reversal
+      status: varchar             # posted, pending, declined
+      channel: varchar
+      currency: varchar
+      amount: decimal(14,2)       # signed, in the account currency
+      fee_rate: decimal(7,5)
+      fee_amount: decimal(12,2)
+      description: varchar
+      reference_code: varchar     # NULL and '' both occur
+      memo: varchar               # sparse
+      auth_code: varchar
+      card_last4: varchar
+      mcc: varchar
+      is_international: boolean
+      risk_score: double
+      is_flagged: boolean
+      batch_id: bigint
+      source_system: varchar
+      created_at: timestamp
+      loaded_at: timestamp
+      is_deleted: boolean
+      metadata_json: varchar      # JSON text with nested keys; keys missing in some rows
+      tags_json: varchar          # sparse JSON array text
+      counterparty_account_id: bigint
+      original_txn_id: bigint
+      geo_lat: double
+      geo_lon: double
+      device_id: varchar
+      ip_country: varchar
+      exchange_rate_used: decimal(12,6)
+  fx_rates:
+    description: daily rates to USD on weekdays; some weekdays are missing
+    primary_key: [rate_date, from_ccy, to_ccy]
+    foreign_keys: []
+    columns:
+      rate_date: date
+      from_ccy: varchar
+      to_ccy: varchar
+      rate: decimal(18,6)
+      source: varchar
+  balances:
+    description: end-of-day balance snapshots for a window of days; late corrections and retransmits repeat (account_id, balance_date)
+    primary_key: [balance_row_id]
+    foreign_keys:
+      - {columns: [account_id], references: accounts.account_id}
+    columns:
+      balance_row_id: bigint
+      account_id: bigint
+      balance_date: date
+      closing_balance: decimal(16,2)
+      loaded_at: timestamp
+      source: varchar             # eod, correction
+  txn_corrections:
+    description: incoming corrections to merge into a working copy of posted transactions
+    primary_key: [txn_id]
+    foreign_keys: []
+    columns:
+      txn_id: bigint
+      action: varchar             # void, adjust, new
+      account_id: bigint
+      posting_date: date
+      new_amount: decimal(14,2)
+      received_at: timestamp

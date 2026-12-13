@@ -1,0 +1,33 @@
+format_version: 1
+id: fx_asof_usd_totals
+domain: finance
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- LEFT JOIN with inequality (as-of join)
+- QUALIFY ROW_NUMBER over join
+- ORDER BY ... DESC NULLS LAST
+- IFF
+- CAST DECIMAL literal
+- DATEDIFF day
+- DECIMAL multiplication
+- ROUND
+- COUNT_IF
+- AVG over DOUBLE
+- DATE_TRUNC
+- GROUP BY
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE.
+- DATEDIFF('day', rate_date, posting_date) counts day boundaries (https://docs.snowflake.com/en/sql-reference/functions/datediff); DuckDB date subtraction gives the same whole days for DATE values. rate_age_days is 0 on a day with a rate and up to 3+ over weekends and missing days.
+- 'ROUND ties: Snowflake rounds half away from zero for decimals (https://docs.snowflake.com/en/sql-reference/functions/round) and DuckDB does too (https://duckdb.org/docs/stable/sql/functions/numeric). amount (DECIMAL(14,2)) times rate (DECIMAL(18,6)) is exact (scale 8); 116 of 1500 converted rows are exact half-way ties at 2 places (JPY rates have 4 decimals and JPY amounts are multiples of 50), kept on purpose.'
+- The oracle finds the rate with DuckDB's ASOF JOIN. It was cross-checked against a plain correlated MAX(rate_date) subquery on all transactions and gave identical (txn_id, rate) pairs.
+- USD has no rows in fx_rates, so its LEFT JOIN row is NULL and the rate is set to 1 explicitly; non-USD transactions never lack a rate (rates start 2023-12-25, transactions start 2024-01-01), so missing_rate_txns is 0 and acts as a guard.
+- avg_rate is an AVG over DOUBLE values (compared with float_tolerance 1e-9); all money columns are exact DECIMAL.

@@ -1,0 +1,29 @@
+format_version: 1
+id: peer_outliers_correlated
+domain: finance
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- JOIN
+- GROUP BY
+- correlated scalar subquery with AVG
+- EXISTS
+- NOT EXISTS
+- SELECT DISTINCT
+- LEFT JOIN
+- IFF
+- pivot-style conditional counts
+- CAST AS DOUBLE
+- SUM over DOUBLE
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- 'Outliers: outflow greater than 2 times the average outflow of the other accounts of the same type and currency. The Snowflake side averages DOUBLE values; the oracle compares in exact DECIMAL arithmetic ((sum - self) / (n - 1)). The data was checked: no account lies within 1e-6 (relative) of its threshold, so floating-point order cannot flip a result. Groups with a single account have no peers (AVG over zero rows is NULL), so nobody is an outlier there.'
+- outlier_outflow and total_outflow are SUMs over DOUBLE values, so the last digits can depend on summation order; they are compared with float_tolerance 1e-9.
+- Account status uses is_current from the SCD2 history (exactly one current row per account).

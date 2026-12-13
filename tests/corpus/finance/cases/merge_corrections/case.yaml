@@ -1,0 +1,26 @@
+format_version: 1
+id: merge_corrections
+domain: finance
+source_dialect: snowflake
+complexity: L3
+constructs:
+- CREATE OR REPLACE TABLE AS with CTE
+- QUALIFY dedup
+- MERGE INTO
+- WHEN MATCHED AND ... THEN DELETE
+- WHEN MATCHED AND ... THEN UPDATE
+- WHEN NOT MATCHED AND ... THEN INSERT
+- multi-statement script
+- IFF
+- COUNT DISTINCT
+- GROUP BY
+- MIN/MAX date
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- Snowflake raises an error when one target row matches several source rows (https://docs.snowflake.com/en/sql-reference/sql/merge); txn_corrections has one row per txn_id, so no target row is matched twice. DuckDB's MERGE has the same rule (https://duckdb.org/docs/stable/sql/statements/merge_into), but the oracle uses DELETE + UPDATE + INSERT against a snapshot of the starting ids, which does not depend on it.
+- 'Clause order matters: ''void'' deletes, ''adjust'' updates matched rows, and an ''adjust'' that does not match any posted row (for example a pending or soft-deleted transaction) is inserted with status ''inserted''; ''new'' only inserts, and a matched ''new'' row changes nothing. A void that matches nothing is ignored.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

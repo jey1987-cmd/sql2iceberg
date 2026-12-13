@@ -1,0 +1,31 @@
+format_version: 1
+id: rolling_30d_outflow
+domain: finance
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- CROSS JOIN with calendar (dim_date) spine
+- LEFT JOIN
+- COALESCE
+- SUM window ROWS 29 PRECEDING
+- COUNT window
+- IFF
+- COUNT_IF
+- DECIMAL multiplication in comparison
+- DATE_TRUNC
+- CAST AS DATE
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE.
+- The window is ROWS-based over a gap-free daily spine (one row per account per day), so it covers exactly 30 calendar days; the first 29 days of the range have shorter windows, shown by min_window_days. The oracle sums over an explicit date range (day-29 .. day) with a correlated subquery instead.
+- High days compare a DECIMAL sum with opening_balance * 0.1 (exact DECIMAL, no rounding); the comparison is the same in both engines.
+- Only accounts 1..8 are used. Months at the range edges (2024-01 start, 2025-06 end) are complete calendar months, so is_month_end exists for every month. is_month_end comes from dim_date in the source and from date arithmetic in the oracle.

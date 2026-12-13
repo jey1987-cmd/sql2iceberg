@@ -1,0 +1,28 @@
+format_version: 1
+id: top_merchants_per_month
+domain: finance
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- JOIN
+- GROUP BY
+- COUNT DISTINCT
+- SUM window PARTITION BY
+- QUALIFY
+- ROW_NUMBER
+- TRIM
+- CAST AS DOUBLE
+- ROUND
+- unicode strings
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'Deduplication keeps the latest row per txn_id with QUALIFY ROW_NUMBER (ties on loaded_at broken by txn_row_id, so the pick is unique). Posted/soft-delete filters are applied in a later CTE, not in the WHERE of the QUALIFY query, because QUALIFY is evaluated after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify; DuckDB supports QUALIFY as well: https://duckdb.org/docs/stable/sql/query_syntax/qualify) and an early filter would bring back an older row of a deleted or non-posted transaction. The oracle uses arg_max over (loaded_at, txn_row_id) instead.'
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE.
+- 'Division: share_pct divides two values that are both cast to DOUBLE, so the integer/decimal division rules of Snowflake (https://docs.snowflake.com/en/sql-reference/operators-arithmetic) and DuckDB do not apply. The data was checked: no share_pct value lies within 1e-6 of a half-way tie at 2 places, so DOUBLE rounding differences cannot change a result.'
+- Only USD accounts are used so amounts of different currencies are never added together. Ranking ties are broken by merchant_id, so the top 3 is unique.
+- Merchant names are padded and unicode (for example Café Lumière); only TRIM is applied (no UPPER/LOWER).

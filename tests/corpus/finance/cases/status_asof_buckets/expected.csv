@@ -1,0 +1,14 @@
+account_status,prior_status,bucket,txns,accounts,net_amount,outflow,purchases,first_posting,last_posting
+active,frozen,0_same_day,1,1,-1869.42,1869.42,0,2024-07-31,2024-07-31
+active,frozen,1_first_week,5,5,272.34,17.66,2,2024-05-14,2025-05-18
+active,frozen,2_first_month,17,8,67176.41,25311.39,6,2024-03-27,2025-01-25
+active,frozen,3_later,226,30,-203756.56,441648.18,138,2024-04-25,2025-06-29
+active,none,3_later,2104,187,-3496079.77,6419567.88,1250,2024-01-01,2025-07-02
+closed,active,0_same_day,1,1,-1.19,1.19,1,2024-10-20,2024-10-20
+closed,active,1_first_week,1,1,-31.78,31.78,1,2024-10-26,2024-10-26
+closed,active,2_first_month,7,4,921.32,238.90,3,2024-07-05,2025-05-13
+closed,active,3_later,61,14,-119480.75,125034.36,30,2024-06-17,2025-07-01
+frozen,active,0_same_day,3,2,163.65,2.17,1,2024-01-31,2024-05-23
+frozen,active,1_first_week,5,2,-54.41,230.46,3,2024-02-04,2024-05-28
+frozen,active,2_first_month,21,13,-3920.40,3950.48,15,2024-01-31,2025-05-04
+frozen,active,3_later,14,8,12750.39,761.78,8,2024-05-16,2024-11-25

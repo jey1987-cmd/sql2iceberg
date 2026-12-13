@@ -1,0 +1,42 @@
+{
+ "seed": 20261214,
+ "size": "ci",
+ "tables": {
+  "dim_date": {
+   "rows": 1096,
+   "sha256": "42c64efe460dfbb5e6374892bce580ec44995f64e40fce364cd097c26041d828"
+  },
+  "customers": {
+   "rows": 165,
+   "sha256": "72aff55618152f0dd47497262f11f4bdc518f3280341de7fbd98fc23c17c1506"
+  },
+  "accounts": {
+   "rows": 220,
+   "sha256": "5692363da619d332b10f2e3fa4a578fd251f79497cc14cb475eed8e9b9215b44"
+  },
+  "account_status_history": {
+   "rows": 344,
+   "sha256": "5d9510c6ec9acfaf2072f665017fa99d2f6c50b4e1400fd24141741bcefe80ae"
+  },
+  "merchants": {
+   "rows": 60,
+   "sha256": "03cbe4f5928037a072390a88174e9fa23cb58e7fce3e71a855033d33f5e7e9ef"
+  },
+  "transactions": {
+   "rows": 3272,
+   "sha256": "c2e179df3b3d4694753af22981d9b0a078fddda43f3dcb61cf20a0e0511b1b8c"
+  },
+  "fx_rates": {
+   "rows": 2322,
+   "sha256": "7853bc1a3fd71b3733e6edda0b55becb8b616dbeb86272bfdedfd39b61fd5878"
+  },
+  "balances": {
+   "rows": 2469,
+   "sha256": "4e327ed9493b879179ee22ed57e5e84cb17daaf36b5aa889ca626061381498d5"
+  },
+  "txn_corrections": {
+   "rows": 70,
+   "sha256": "301b7417a323d9f0ad72c2d238e270a0ffa97603401231a48a764b56927b4bbb"
+  }
+ }
+}
