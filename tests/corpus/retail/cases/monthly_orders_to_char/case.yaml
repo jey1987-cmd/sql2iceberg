@@ -12,9 +12,8 @@ constructs:
 order_sensitive: true
 float_tolerance: 0.0
 shared_parser: false
-expected_outcome: xfail
-xfail_reason: 'Converter defect: TO_CHAR(col, ''YYYY-MM'') on a column whose type the converter cannot see becomes CAST(col AS STRING), dropping the format (reported as a DROPPED finding), so rows are grouped by full timestamp (1468 rows instead of 55)'
+expected_outcome: pass
 notes:
-- 'Added to cover a converter weakness found offline: for a plain column the converter cannot see that it is a timestamp, so TO_CHAR(col, ''YYYY-MM'') becomes CAST(col AS STRING) and the format is dropped (a DROPPED finding is reported). Marked xfail (strict) with the reason above: when the converter is fixed the test will report an unexpected pass and the case must be switched back to expected_outcome: pass. Do not edit expected.csv to make it pass.'
+- 'Regression case for a converter defect fixed in the unreleased version after 0.2.2: for a plain column the converter cannot see that it is a timestamp, so TO_CHAR(col, ''YYYY-MM'') used to become CAST(col AS STRING) with the format dropped (rows were then grouped by full timestamp: 1468 rows instead of 55). A date/time format model now becomes DATE_FORMAT(col, ''yyyy-MM''). Do not edit expected.csv to make this pass.'
 - order_ts is a TIMESTAMP_NTZ column, so no time zone or session setting is involved. Format model 'YYYY-MM' (https://docs.snowflake.com/en/sql-reference/functions/to_char) corresponds to DuckDB strftime '%Y-%m' (https://duckdb.org/docs/stable/sql/functions/dateformat).
 - Sorted on two non-null text columns (order_month, channel), so NULL ordering is not involved; shipping_fees is a DECIMAL sum compared exactly.
