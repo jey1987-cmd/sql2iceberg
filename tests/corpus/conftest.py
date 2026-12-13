@@ -66,14 +66,36 @@ def corpus_spark(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def retail_seeded(corpus_spark):
-    """Load every seed table of every domain into corpus.db as an Iceberg table."""
+def seed_domain(corpus_spark):
+    """Return seed(domain, size='ci'): load that domain's tables into namespace corpus.<domain>[_full] and USE it."""
     import corpus_lib as L
 
-    spark = corpus_spark
-    spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {CATALOG}.db")
-    spark.sql(f"USE {CATALOG}.db")
-    for domain_dir in sorted(p for p in L.CORPUS.iterdir() if (p / "schema.yaml").exists()):
-        for f in sorted((domain_dir / "data").glob("*.parquet")):
-            spark.read.parquet(f.as_posix()).writeTo(f"{CATALOG}.db.{f.stem}").using("iceberg").createOrReplace()
-    return spark
+    loaded: set[tuple[str, str]] = set()
+
+    def seed(domain: str, size: str = "ci"):
+        ns = domain if size == "ci" else f"{domain}_{size}"
+        if (domain, size) not in loaded:
+            if size != "ci" and not (L.data_dir(domain, size) / "checksums.json").exists():
+                from generate_data import write
+
+                write(domain, size)
+            corpus_spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {CATALOG}.{ns}")
+            for f in sorted(L.data_dir(domain, size).glob("*.parquet")):
+                corpus_spark.read.parquet(f.as_posix()).writeTo(f"{CATALOG}.{ns}.{f.stem}").using("iceberg").createOrReplace()
+            loaded.add((domain, size))
+        corpus_spark.sql(f"USE {CATALOG}.{ns}")
+        return corpus_spark
+
+    return seed
+
+
+def pytest_collection_modifyitems(config, items):
+    """Full-size runs only when asked for: pytest -m corpus_full"""
+    if "corpus_full" in (config.option.markexpr or ""):
+        return
+    keep, drop = [], []
+    for item in items:
+        (drop if "corpus_full" in item.keywords else keep).append(item)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = keep

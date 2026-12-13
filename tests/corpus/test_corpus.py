@@ -72,11 +72,8 @@ def test_compare_detects_differences_and_honours_options():
 
 
 # ------------------------------------------------------------------ converted SQL on Spark + Iceberg
-@pytest.mark.spark
-@pytest.mark.parametrize("case_dir", CASE_PARAMS)
-def test_converted_sql_matches_expected(case_dir, retail_seeded):
-    spark = retail_seeded
-    case = L.load_case(case_dir)
+def _run_converted(spark, case_dir, case):
+    """Convert each statement with the package and run it; return (columns, rows) of the last one."""
     before = {r.tableName for r in spark.sql("SHOW TABLES").collect()}
     result = None
     try:
@@ -85,11 +82,33 @@ def test_converted_sql_matches_expected(case_dir, retail_seeded):
             if conv.status in ("unsupported", "unparsed"):
                 pytest.fail("conversion " + conv.status + ": " + "; ".join(f"{f.code}: {f.message}" for f in conv.findings))
             result = spark.sql(conv.spark_sql)
-        cols, rows = result.columns, [tuple(r) for r in result.collect()]
+        return result.columns, [tuple(r) for r in result.collect()]
     finally:
         for t in {r.tableName for r in spark.sql("SHOW TABLES").collect()} - before:
             spark.sql(f"DROP TABLE IF EXISTS {t}")
+
+
+@pytest.mark.spark
+@pytest.mark.parametrize("case_dir", CASE_PARAMS)
+def test_converted_sql_matches_expected(case_dir, seed_domain):
+    case = L.load_case(case_dir)
+    cols, rows = _run_converted(seed_domain(case["domain"]), case_dir, case)
     ecols, erows = L.read_expected(case_dir / "expected.csv")
     diffs = L.compare(cols, rows, ecols, erows, order_sensitive=case["order_sensitive"],
                       tol=case.get("float_tolerance", 0.0))
+    assert not diffs, diffs
+
+
+@pytest.mark.spark
+@pytest.mark.corpus_full
+@pytest.mark.parametrize("case_dir", [c for c in CASES if L.load_case(c)["expected_outcome"] == "pass"],
+                         ids=lambda c: f"{c.parents[1].name}/{c.name}")
+def test_full_size_converted_matches_oracle(case_dir, seed_domain):
+    """On request (pytest -m corpus_full): generate the full-size data, run the oracle live on it and compare."""
+    case = L.load_case(case_dir)
+    spark = seed_domain(case["domain"], "full")
+    cols, rows = _run_converted(spark, case_dir, case)
+    ecols, erows_raw = L.run_oracle(case["domain"], case_dir, "full")
+    diffs = L.compare(cols, rows, ecols, [[L.canon(v) for v in r] for r in erows_raw],
+                      order_sensitive=case["order_sensitive"], tol=case.get("float_tolerance", 0.0))
     assert not diffs, diffs

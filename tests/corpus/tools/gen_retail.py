@@ -12,7 +12,7 @@ CENT = D("0.01")
 
 SIZES = {  # unique customers, products, orders, sessions
     "ci": {"customers": 360, "dup_customers": 40, "products": 60, "orders": 1500, "sessions": 450},
-    "full": {"customers": 20000, "dup_customers": 2000, "products": 2000, "orders": 40000, "sessions": 25000},
+    "full": {"customers": 20000, "dup_customers": 2000, "products": 2000, "orders": 40000, "sessions": 15000},
 }
 
 FIRST = ["Alice", "Bob", "Chloé", "Dmitri", "Elena", "Farid", "Grace", "Hiro", "Ines", "José", "Kofi", "Lena",

@@ -4,7 +4,7 @@ Synthetic datasets for business domains, plus moderate-to-complex Snowflake SQL 
 sql2iceberg, run on local Spark with Iceberg tables, and the result is compared with an expected result that comes
 from a hand-written DuckDB oracle. Everything runs offline. Built with AI assistance.
 
-Domains so far: `retail` (11 cases). Planned: `finance`, `logistics`, `healthcare_claims`.
+Domains: `retail` (12 cases), `finance` (10), `logistics` (10), `healthcare_claims` (10).
 
 ## Layout
 
@@ -31,6 +31,10 @@ The Spark runs need Java 17 and a local Iceberg runtime jar (`ICEBERG_JAR`, or a
 without one they are skipped with that reason. They are marked `spark`, so `pytest -m "not spark"` leaves them out.
 Run `tests/corpus` on its own: if another test already started a Spark session without the corpus catalog, the Spark
 runs skip with a message saying so.
+
+Full-size data (up to about 100,000 rows per table, generated on demand into `<domain>/data_full/`, not committed) is
+tested only on request: `pytest tests/corpus -m corpus_full`. Those tests run the oracle live on the full data (there is
+no stored expected result) and compare it with the converted SQL on Spark.
 
 Tested with: Python 3.13.17, DuckDB 2.0.1, SQLGlot 30.30.0, PySpark 4.1.4, Iceberg runtime 1.12.0 (Spark 4.1, Scala 2.13),
 Spark session time zone UTC, ANSI mode as the Spark 4 default (on).
@@ -89,5 +93,7 @@ Licenses: code in this folder is MIT like the package; the generated datasets an
 - The converted SQL is run through `convert_statement` one statement at a time. The generated PySpark scripts
   (`run_all.py`, per-CTE DataFrame steps) are not exercised by this corpus yet.
 - Only Snowflake as the source dialect, and only Spark 4.1 with the Hadoop catalog as the target.
-- Time zone behavior: retail timestamps carry no time zone. Zone-aware cases belong to the logistics domain (not built yet).
-- The `full` size is generated on demand but has no tests yet.
+- Full-size runs compare the converter with the oracle only; they say nothing about Snowflake itself.
+- Time zones: `logistics` uses `timestamptz` columns (UTC instants). Results never return a time-zone-aware column, because PySpark
+  hands those back in the driver machine's zone; queries convert to local wall-clock values, dates, strings or numbers inside the SQL.
+  Some notes there rest on documented-but-unverified Snowflake assumptions (stated in each case.yaml).

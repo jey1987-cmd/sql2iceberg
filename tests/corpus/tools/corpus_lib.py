@@ -42,7 +42,8 @@ def arrow_type(t: str):
         return pa.decimal128(int(m[1]), int(m[2]))
     return {
         "bigint": pa.int64(), "int": pa.int32(), "double": pa.float64(), "boolean": pa.bool_(),
-        "date": pa.date32(), "timestamp": pa.timestamp("us"), "varchar": pa.string(),
+        "date": pa.date32(), "timestamp": pa.timestamp("us"), "timestamptz": pa.timestamp("us", tz="UTC"),
+        "varchar": pa.string(),
     }[t]
 
 
@@ -107,6 +108,7 @@ def duckdb_with_seed(domain: str, size: str = "ci"):
     import duckdb
 
     con = duckdb.connect(":memory:")
+    con.execute("SET TimeZone = 'UTC'")
     for f in sorted(data_dir(domain, size).glob("*.parquet")):
         con.execute(f'CREATE TABLE "{f.stem}" AS SELECT * FROM read_parquet(\'{f.as_posix()}\')')
     return con
@@ -132,6 +134,8 @@ def canon(v) -> str:
     if isinstance(v, float):
         return repr(v)
     if isinstance(v, dt.datetime):
+        if v.tzinfo is not None:  # time-zone-aware values are written in UTC
+            return v.astimezone(dt.timezone.utc).isoformat(sep=" ")
         return v.isoformat(sep=" ")
     if isinstance(v, dt.date):
         return v.isoformat()
