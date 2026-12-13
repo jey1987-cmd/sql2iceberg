@@ -1,0 +1,30 @@
+format_version: 1
+id: allowed_vs_paid_by_plan
+domain: healthcare_claims
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- QUALIFY dedup
+- ROW_NUMBER
+- multi-table JOIN
+- COUNT_IF
+- SUM
+- DECIMAL multiplication
+- ROUND on DECIMAL
+- CAST AS DOUBLE
+- NULLIF
+- ratio
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'claims, members and similar landing tables keep several rows per id: the latest row (loaded_at, then row id) is chosen with QUALIFY before the soft-delete filter, because QUALIFY runs after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify); filtering is_deleted first would bring back an older row of a deleted claim. The oracle uses arg_max or a window in a subquery.'
+- 'member_coinsurance was stored with half-to-even rounding while the query recomputes it with ROUND (half away from zero, https://docs.snowflake.com/en/sql-reference/functions/round; DuckDB: ''exact halfway cases are rounded away from zero'', https://duckdb.org/docs/stable/sql/functions/numeric). rounding_mismatch_lines counts the half-cent ties; they are the point of this case. allowed_amount (2 places) * coinsurance_rate (3 places) is an exact DECIMAL in all engines (https://docs.snowflake.com/en/sql-reference/operators-arithmetic), so ROUND sees the exact tie.'
+- paid_to_allowed and member_share divide sums cast to DOUBLE and round to 4 places; the exact ratios were checked and none is within 1e-6 of a half-way tie. Compared with float_tolerance 1e-9.
+- Denied lines (allowed and paid 0) and reversal claims are excluded, so zero and negative rows do not hide the rounding probe.
+- EPO has a coinsurance rate of 0.000, so its coinsurance sums are 0.00 and rounding_mismatch_lines is 0; HDHP, HMO and PPO have mismatches.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

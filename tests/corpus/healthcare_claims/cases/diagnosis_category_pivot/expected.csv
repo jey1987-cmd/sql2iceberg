@@ -1,0 +1,4 @@
+claim_class,claims_with_dx,claims_without_dx,dx_rows,primary_dx,cardio,respiratory,endocrine,mental,musculoskeletal,injury,unmapped
+inpatient,182,49,385,182,60,50,53,73,49,50,10
+outpatient,493,127,1050,493,155,154,130,145,151,150,27
+professional,772,191,1663,772,251,232,232,220,231,242,43

@@ -1,0 +1,30 @@
+format_version: 1
+id: net_paid_after_reversals
+domain: healthcare_claims
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- QUALIFY dedup
+- ROW_NUMBER
+- COUNT_IF
+- IFF
+- conditional aggregation
+- DATE_TRUNC
+- CAST AS DATE
+- SUM
+- NULLIF
+- ROUND
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'claims, members and similar landing tables keep several rows per id: the latest row (loaded_at, then row id) is chosen with QUALIFY before the soft-delete filter, because QUALIFY runs after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify); filtering is_deleted first would bring back an older row of a deleted claim. The oracle uses arg_max or a window in a subquery.'
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE (the oracle builds the month with make_date).
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- 'reversal_rate_pct is 100.0 * reversals / originals rounded to 1 place. Snowflake divides as an exact decimal (https://docs.snowflake.com/en/sql-reference/operators-arithmetic), DuckDB as a double (https://duckdb.org/docs/stable/sql/functions/numeric); the data was checked and no month is on a half-way tie. ROUND ties: both engines round half away from zero (https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric). None is present in this result.'
+- Months without any reversal give IFF(...)=0 sums in Snowflake and COALESCE(SUM FILTER, 0) in the oracle, so both show 0.00, not NULL.
+- Reversal claims carry negative paid amounts; originals that were reversed stay in the data, so the net is the sum of original + reversal + adjustment rows, which is what the query reports.

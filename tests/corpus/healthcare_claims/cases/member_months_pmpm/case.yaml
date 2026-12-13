@@ -1,0 +1,34 @@
+format_version: 1
+id: member_months_pmpm
+domain: healthcare_claims
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- calendar spine from dim_date
+- LAST_DAY
+- range JOIN (overlap predicate)
+- SELECT DISTINCT
+- QUALIFY dedup
+- DATE_TRUNC
+- CAST AS DATE
+- SUM
+- IFF
+- LEFT JOIN
+- COALESCE
+- CAST AS DOUBLE
+- NULLIF
+- ROUND
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- LAST_DAY(d) returns the last day of the month as a DATE (https://docs.snowflake.com/en/sql-reference/functions/last_day); the oracle computes it as month start + 1 month - 1 day.
+- A member counts in a month when any span overlaps the month (start <= month end and end >= month start). SELECT DISTINCT keeps overlapping or back-to-back spans from counting a member twice in the same month.
+- Member months come from eligibility only (soft-deleted members still count); paid cost comes from the latest non-deleted claims by service month, so PMPM mixes both populations as a real report would.
+- dim_date.day_of_month = 1 supplies the spine; the oracle builds its own spine with generate_series. BETWEEN '2024-01-01' AND '2025-06-01' compares a DATE with a string literal, which Snowflake and DuckDB coerce.
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE (the oracle builds the month with make_date).
+- 'claims, members and similar landing tables keep several rows per id: the latest row (loaded_at, then row id) is chosen with QUALIFY before the soft-delete filter, because QUALIFY runs after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify); filtering is_deleted first would bring back an older row of a deleted claim. The oracle uses arg_max or a window in a subquery.'
+- 'ROUND ties: both engines round half away from zero (https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric). pmpm is a DOUBLE rounded to 2 places; the exact values were checked and none is within 1e-6 of a half-way tie. Compared with float_tolerance 1e-9.'
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

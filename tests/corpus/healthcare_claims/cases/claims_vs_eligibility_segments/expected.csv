@@ -1,0 +1,4 @@
+segment,members,claims,paid,claims_above_own_average
+eligible_some_uncovered,163,1504,2083048.52,627
+fully_covered,120,237,321887.29,73
+never_eligible,25,73,101112.06,30

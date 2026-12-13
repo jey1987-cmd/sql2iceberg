@@ -1,0 +1,42 @@
+{
+ "seed": 20261214,
+ "size": "ci",
+ "tables": {
+  "dim_date": {
+   "rows": 1096,
+   "sha256": "42c64efe460dfbb5e6374892bce580ec44995f64e40fce364cd097c26041d828"
+  },
+  "plans": {
+   "rows": 6,
+   "sha256": "7c28646e2d20a8b5db2dcaa62193478cd36ac86d3242944b979341ec78f7ac61"
+  },
+  "members": {
+   "rows": 560,
+   "sha256": "485a62ec7d353c4bc1854963083f0c70ede71419e10d3268f4251381d180ad58"
+  },
+  "eligibility_spans": {
+   "rows": 817,
+   "sha256": "d5df15aec856a5de7088c9c9de124a5867a2f1131bdc07f3b7580d21069fbd57"
+  },
+  "providers": {
+   "rows": 80,
+   "sha256": "50bf3cec6bbd5f30e02d1bcd3a715fa3ec58bbf25d392520d3107541387961e1"
+  },
+  "provider_updates": {
+   "rows": 64,
+   "sha256": "ba1d65795301f3a92896702d44bafed5d6ba66244b482e5285b0cb676cdb3fd6"
+  },
+  "dx_categories": {
+   "rows": 36,
+   "sha256": "3d6814597c0ae18699b803c731058a243a3ce4e6a60a34ffb1e726d7b9acc272"
+  },
+  "claims": {
+   "rows": 2094,
+   "sha256": "28923593d532538b37353358dd7ad47225f34eb1546516c016ef40df62c0364e"
+  },
+  "claim_lines": {
+   "rows": 5464,
+   "sha256": "bea04260520e419a0004d3d42c1a6a3b4b7cb78ce031da74b4f7d071c49bf0c2"
+  }
+ }
+}

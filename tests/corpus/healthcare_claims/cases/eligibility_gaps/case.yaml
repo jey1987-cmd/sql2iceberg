@@ -1,0 +1,25 @@
+format_version: 1
+id: eligibility_gaps
+domain: healthcare_claims
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- LAG window
+- DATEDIFF day
+- CASE
+- COUNT DISTINCT
+- SUM/MIN/MAX
+- GROUP BY
+- ORDER BY
+- first-row NULL handling
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- DATEDIFF('day', a, b) on DATE values counts day boundaries (https://docs.snowflake.com/en/sql-reference/functions/datediff); DuckDB date_diff counts boundaries too (https://duckdb.org/docs/stable/sql/functions/date). For whole dates that is the exact number of days. The oracle uses plain date subtraction.
+- 'end_date is inclusive, so gap_days = DATEDIFF(prev_end, start) - 1: 0 means contiguous, positive means a gap, negative means an overlap. Overlaps are measured against the previous span by start date only.'
+- The first span of each member has no previous span; its gap is NULL, so its SUM, MIN and MAX are NULL. Aggregates ignoring NULLs and returning NULL for an all-NULL group is standard behaviour in all three engines (not looked up in the docs).
+- LAG has a total order (start_date, span_id), so ties on start date are deterministic.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

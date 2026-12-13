@@ -1,0 +1,24 @@
+specialty,network_status,providers,active_providers,new_providers,npi_null,npi_blank,paid
+cardiology,in,3,3,0,0,0,36512.41
+cardiology,out,4,4,2,2,0,13551.84
+cardiology,unknown,3,2,0,0,0,319425.82
+dermatology,in,9,8,0,1,2,172256.77
+dermatology,out,5,5,2,2,0,29965.97
+general practice,in,5,5,0,0,0,81789.57
+general practice,out,5,5,3,4,0,9727.38
+general practice,unknown,1,0,0,1,0,166492.37
+neurology,in,6,3,1,2,0,719442.23
+neurology,out,4,4,1,1,0,41663.55
+neurology,unknown,1,1,0,0,0,16473.22
+oncology,in,8,6,2,2,2,49398.20
+oncology,out,6,5,1,1,0,118461.52
+oncology,unknown,1,1,0,0,0,29387.19
+orthopedics,in,4,4,1,1,0,66261.21
+orthopedics,out,4,4,2,2,0,31913.42
+orthopedics,unknown,4,3,0,0,0,112497.23
+pediatrics,in,5,3,1,1,0,58295.19
+pediatrics,out,5,5,1,2,0,66617.68
+pediatrics,unknown,2,2,0,0,0,167294.84
+radiology,in,6,5,0,0,0,72656.68
+radiology,out,5,5,3,3,0,20704.18
+radiology,unknown,4,4,0,0,0,58514.78

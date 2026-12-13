@@ -1,0 +1,33 @@
+format_version: 1
+id: readmission_30day
+domain: healthcare_claims
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- LAG window
+- DATEDIFF day
+- IFF
+- correlated EXISTS subquery
+- LEFT JOIN
+- MIN with IFF
+- DATE_TRUNC
+- CAST AS DATE
+- COUNT
+- ROUND
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- DATEDIFF('day', a, b) on DATE values counts day boundaries (https://docs.snowflake.com/en/sql-reference/functions/datediff), identical to date subtraction in DuckDB (https://duckdb.org/docs/stable/sql/functions/date).
+- A stay is an original inpatient claim (latest row, not soft-deleted). Reversals do not cancel the stay. A readmission is an admission 1 to 30 days after a discharge.
+- readmit_lag only looks at the immediately previous stay by admit date; readmit_exists looks at any earlier stay. They differ for members whose stays overlap or nest, which the heavy-use members in this data have, so the two columns differ in some months on purpose.
+- The correlated EXISTS uses a non-equality predicate (discharge before admit, within 30 days) next to the equality on member_id; both engines support that.
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE (the oracle builds the month with make_date).
+- 'claims, members and similar landing tables keep several rows per id: the latest row (loaded_at, then row id) is chosen with QUALIFY before the soft-delete filter, because QUALIFY runs after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify); filtering is_deleted first would bring back an older row of a deleted claim. The oracle uses arg_max or a window in a subquery.'
+- 'ROUND ties: both engines round half away from zero (https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric). May 2025 has 5 readmissions out of 16 admissions: 100*5/16 = 31.25 is an exact half-way tie, kept on purpose. 31.25 is exactly representable in binary, so every engine gives 31.3.'
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

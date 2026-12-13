@@ -1,0 +1,25 @@
+specialty,provider_id,provider_code,npi_state,paid,claims,provider_rank
+cardiology,2,PRV-00002,present,281195.00,234,1
+cardiology,11,PRV-00011,present,30317.59,22,2
+cardiology,28,PRV-00028,present,20876.82,13,3
+dermatology,21,PRV-00021,present,30181.82,20,1
+dermatology,17,PRV-00017,present,27863.08,20,2
+dermatology,27,PRV-00027,blank,21621.16,13,3
+general practice,3,PRV-00003,missing,166492.37,146,1
+general practice,10,PRV-00010,present,52804.45,33,2
+general practice,13,PRV-00013,present,42631.24,34,3
+neurology,1,PRV-00001,missing,623393.46,504,1
+neurology,7,PRV-00007,present,72266.49,52,2
+neurology,26,PRV-00026,present,28192.60,20,3
+oncology,5,PRV-00005,present,71734.21,67,1
+oncology,16,PRV-00016,present,29387.19,23,2
+oncology,22,PRV-00022,present,20396.40,15,3
+orthopedics,6,PRV-00006,present,97099.25,72,1
+orthopedics,8,PRV-00008,present,48050.94,34,2
+orthopedics,36,PRV-00036,present,17646.74,6,3
+pediatrics,4,PRV-00004,present,110011.86,108,1
+pediatrics,9,PRV-00009,present,57282.98,46,2
+pediatrics,15,PRV-00015,present,45077.82,30,3
+radiology,19,PRV-00019,present,33004.92,20,1
+radiology,12,PRV-00012,present,28660.74,22,2
+radiology,40,PRV-00040,present,21625.25,12,3

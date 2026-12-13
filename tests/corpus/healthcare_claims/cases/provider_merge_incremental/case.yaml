@@ -1,0 +1,35 @@
+format_version: 1
+id: provider_merge_incremental
+domain: healthcare_claims
+source_dialect: snowflake
+complexity: L3
+constructs:
+- CREATE OR REPLACE TABLE AS
+- MERGE INTO
+- WHEN MATCHED AND condition UPDATE
+- WHEN NOT MATCHED INSERT
+- IS DISTINCT FROM
+- string concatenation ||
+- LPAD
+- CAST AS STRING
+- TO_DATE
+- multi-statement script
+- QUALIFY dedup
+- LOWER/TRIM
+- COUNT_IF
+- COALESCE
+- LEFT JOIN
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- Snowflake raises an error when several source rows match one target row (https://docs.snowflake.com/en/sql-reference/sql/merge); provider_updates has one row per provider_id, so that cannot happen. DuckDB's MERGE has the same rule (https://duckdb.org/docs/stable/sql/statements/merge_into), but the oracle uses UPDATE ... FROM + INSERT, which does not depend on it.
+- 'IS DISTINCT FROM is the NULL-safe inequality: two NULLs are not distinct (https://docs.snowflake.com/en/sql-reference/functions/is-distinct-from). It matters because network_status is NULL for some providers.'
+- Existing specialty text is padded or upper case while the update snapshot is clean lower case, so those rows are updated even when the meaning is unchanged; that is intended and the final summary normalises with LOWER(TRIM()).
+- New providers get a generated provider_code ('PRV-' || LPAD(id, 5, '0')), NULL npi_like and joined_on 2025-07-01; the summary counts them with joined_on >= 2025-07-01 (existing providers joined before 2023).
+- The script works on a copy (providers_work) so the seed table is not changed. The final SELECT is the last statement and is the result.
+- 'claims, members and similar landing tables keep several rows per id: the latest row (loaded_at, then row id) is chosen with QUALIFY before the soft-delete filter, because QUALIFY runs after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify); filtering is_deleted first would bring back an older row of a deleted claim. The oracle uses arg_max or a window in a subquery.'
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

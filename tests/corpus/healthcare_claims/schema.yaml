@@ -1,0 +1,163 @@
+format_version: 1
+domain: healthcare_claims
+seed: 20261214
+description: Synthetic health-plan claims data. Members, providers, plans and every code are invented; no real codes, people or organizations.
+# types: bigint, int, double, boolean, date, timestamp (no time zone, microseconds), timestamptz (UTC), varchar, decimal(p,s)
+# JSON documents are stored as varchar (text), the way a VARIANT column arrives over a connector.
+tables:
+  dim_date:
+    primary_key: [date_key]
+    foreign_keys: []
+    columns:
+      date_key: int
+      full_date: date
+      year: int
+      quarter: int
+      month: int
+      month_name: varchar
+      day_of_month: int
+      day_of_week: int          # 1 = Monday ... 7 = Sunday
+      is_weekend: boolean
+      is_month_end: boolean
+  plans:
+    primary_key: [plan_id]
+    foreign_keys: []
+    columns:
+      plan_id: bigint
+      plan_code: varchar
+      plan_name: varchar
+      plan_type: varchar
+      coinsurance_rate: decimal(5,3)
+      deductible: decimal(10,2)
+      monthly_premium: decimal(10,2)
+      is_active: boolean
+  members:
+    description: landing table; the same member_id can appear more than once (late-arriving updates); soft deletes
+    primary_key: [member_row_id]
+    foreign_keys:
+      - {columns: [plan_id], references: plans.plan_id}
+    columns:
+      member_row_id: bigint
+      member_id: bigint
+      member_code: varchar
+      first_name: varchar
+      last_name: varchar
+      birth_date: date
+      gender: varchar
+      region: varchar             # NULL for some members
+      plan_id: bigint
+      risk_tier: varchar          # low, medium, high; NULL when not scored; changes over time
+      phone: varchar              # NULL and '' both occur
+      enrolled_on: date
+      loaded_at: timestamp
+      is_deleted: boolean
+  eligibility_spans:
+    description: coverage date ranges (end_date inclusive); gaps, contiguous spans and overlaps occur; some members have none
+    primary_key: [span_id]
+    foreign_keys:
+      - {columns: [plan_id], references: plans.plan_id}
+    columns:
+      span_id: bigint
+      member_id: bigint           # refers to members.member_id (not unique there)
+      plan_id: bigint
+      start_date: date
+      end_date: date
+      source: varchar             # sparse
+  providers:
+    primary_key: [provider_id]
+    foreign_keys: []
+    columns:
+      provider_id: bigint
+      provider_code: varchar
+      npi_like: varchar           # NULL, '' and 10-digit fake ids all occur
+      provider_name: varchar
+      specialty: varchar          # padded and mixed case
+      region: varchar
+      is_active: boolean
+      joined_on: date
+      network_status: varchar     # in, out, NULL
+  provider_updates:
+    description: incoming provider attribute snapshot (one row per provider) to merge into providers
+    primary_key: [provider_id]
+    foreign_keys: []
+    columns:
+      provider_id: bigint
+      specialty: varchar
+      network_status: varchar
+      is_active: boolean
+  dx_categories:
+    primary_key: [dx_code]
+    foreign_keys: []
+    columns:
+      dx_code: varchar
+      category: varchar
+      severity: int
+      description: varchar
+  claims:
+    description: claim headers; adjustments and reversals point to an original; claim_id can repeat (late-arriving rows); soft deletes
+    primary_key: [claim_row_id]
+    foreign_keys:
+      - {columns: [member_id], references: members.member_id}
+      - {columns: [provider_id], references: providers.provider_id}
+    columns:
+      claim_row_id: bigint
+      claim_id: bigint
+      member_id: bigint
+      provider_id: bigint
+      claim_class: varchar        # inpatient, outpatient, professional
+      claim_type: varchar         # original, reversal, adjustment
+      original_claim_id: bigint   # NULL for originals
+      service_from: date
+      service_to: date
+      received_ts: timestamp
+      status: varchar
+      place_of_service: varchar
+      diagnoses_json: varchar     # JSON text; array of diagnoses of different length, some keys missing
+      billed_amount: decimal(14,2)
+      allowed_amount: decimal(14,2)
+      paid_amount: decimal(14,2)  # negative on reversals
+      loaded_at: timestamp
+      is_deleted: boolean
+  claim_lines:
+    description: wide line-level table (37 columns); lines flagged is_deleted are not part of the claim totals
+    primary_key: [line_id]
+    foreign_keys:
+      - {columns: [claim_id], references: claims.claim_id}
+    columns:
+      line_id: bigint
+      claim_id: bigint
+      line_no: int
+      procedure_code: varchar
+      procedure_modifier: varchar   # sparse
+      revenue_code: varchar         # sparse
+      service_date: date
+      units: int
+      billed_amount: decimal(12,2)
+      allowed_amount: decimal(12,2)
+      paid_amount: decimal(12,2)
+      coinsurance_rate: decimal(5,3)
+      member_coinsurance: decimal(12,2)   # allowed * rate rounded half-to-even, so some half-cent ties differ from ROUND()
+      copay: decimal(8,2)
+      deductible_applied: decimal(10,2)
+      contract_rate: decimal(10,2)
+      discount_pct: decimal(5,2)
+      tax_amount: decimal(8,2)
+      currency: varchar
+      denial_code: varchar          # sparse
+      denial_reason: varchar        # sparse
+      is_denied: boolean
+      in_network: boolean
+      ndc_like: varchar             # sparse
+      rendering_provider_id: bigint
+      referring_provider_id: bigint # sparse
+      place_of_service: varchar
+      diagnosis_pointer: int
+      adjudicated_ts: timestamp
+      paid_ts: timestamp            # NULL when nothing was paid
+      adjudication_score: double
+      line_status: varchar
+      edit_flags: varchar           # sparse JSON text array
+      batch_id: bigint
+      source_system: varchar
+      notes: varchar                # sparse
+      is_deleted: boolean

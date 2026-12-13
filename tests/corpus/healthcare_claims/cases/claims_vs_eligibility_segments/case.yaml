@@ -1,0 +1,31 @@
+format_version: 1
+id: claims_vs_eligibility_segments
+domain: healthcare_claims
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- correlated NOT EXISTS with BETWEEN range
+- EXCEPT
+- INTERSECT
+- UNION ALL
+- SELECT DISTINCT
+- correlated scalar subqueries
+- SUM
+- COUNT
+- LEFT JOIN
+- COALESCE
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- member_id is never NULL in these inputs, so the NULL behaviour of INTERSECT and EXCEPT is not relied on (I did not find a Snowflake page that states it).
+- 'Coverage test: service_from BETWEEN start_date AND end_date, inclusive at both ends in all engines.'
+- '''claims above the member''s own average'' is written as paid * COUNT(*) > SUM(paid) with two correlated scalar subqueries, an exact DECIMAL comparison, so it does not depend on how each engine scales AVG of a DECIMAL or on floating-point sums.'
+- 'Segments partition the members that have claims: never_eligible (EXCEPT), eligible_some_uncovered (INTERSECT) and fully_covered (EXCEPT); the oracle derives the same partition from per-member flags.'
+- 'claims, members and similar landing tables keep several rows per id: the latest row (loaded_at, then row id) is chosen with QUALIFY before the soft-delete filter, because QUALIFY runs after WHERE (https://docs.snowflake.com/en/sql-reference/constructs/qualify); filtering is_deleted first would bring back an older row of a deleted claim. The oracle uses arg_max or a window in a subquery.'
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

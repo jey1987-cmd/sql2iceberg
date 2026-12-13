@@ -1,0 +1,5 @@
+span_kind,spans,members,total_gap_days,min_gap_days,max_gap_days
+contiguous,97,89,0,0,0
+first_span,465,465,\N,\N,\N
+gap,171,156,7405,1,89
+overlap,84,81,-1040,-21,-2
