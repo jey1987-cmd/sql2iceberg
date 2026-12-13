@@ -65,6 +65,7 @@ markers = [
   "spark: needs a local Spark session (pip install 'sql2iceberg[pytest]')",
   "live_snowflake: runs against a real Snowflake account; skipped unless --live-snowflake",
 ]
+# the SQL corpus (tests/corpus) needs: pip install duckdb pyyaml pyarrow  (Spark tests also need a local Iceberg jar, see tests/corpus/README.md)
 
 [tool.ruff]
 line-length = 100

@@ -37,3 +37,6 @@ towardsdatascience-article.md
 towardsdatascience-article.html
 towardsdatascience-article-print.html
 towardsdatascience-article.pdf
+
+# corpus: full-size data is generated on demand
+tests/corpus/*/data_full/

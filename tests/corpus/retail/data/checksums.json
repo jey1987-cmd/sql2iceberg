@@ -1,0 +1,46 @@
+{
+ "seed": 20261213,
+ "size": "ci",
+ "tables": {
+  "dim_date": {
+   "rows": 1096,
+   "sha256": "42c64efe460dfbb5e6374892bce580ec44995f64e40fce364cd097c26041d828"
+  },
+  "customers": {
+   "rows": 400,
+   "sha256": "446fd19e013bdc0ff57a08ce5ae2e665cff52957d88db2bb554e5c4a8c09b690"
+  },
+  "customer_dim_scd2": {
+   "rows": 217,
+   "sha256": "ec76e2afdcd61664def1c34532c9ba95713f67bfcb72a242fb184d9c49ebe396"
+  },
+  "customer_stage": {
+   "rows": 91,
+   "sha256": "d2eb833b2a8d94b831e7a422ed732ae79c440cd070148a087ccce2b808a3a386"
+  },
+  "products": {
+   "rows": 60,
+   "sha256": "a12afe8df406c921ff50619d7602849dd10acdeb21a3013b4022acfc6c9c4e12"
+  },
+  "promotions": {
+   "rows": 12,
+   "sha256": "d9e339421c2baecfe7164e75ad4fcadd9de843ec6e035e18e8dfb79a8d201b31"
+  },
+  "orders": {
+   "rows": 1500,
+   "sha256": "98ff55487f511f782c4b1a79a2db63d33caaf19533c93afc630e9b1922619901"
+  },
+  "order_items": {
+   "rows": 3863,
+   "sha256": "6a97d2d076ddf22745c9c1f62f4578de51ccc7cf183501bb4543b14d0505cfe4"
+  },
+  "returns": {
+   "rows": 282,
+   "sha256": "98a6d9e7af111e082526d0a27653f5ab352996c14a31da03c5a99d909dc4091b"
+  },
+  "events": {
+   "rows": 2778,
+   "sha256": "750805b2d1d45477cbaccb50e62d401657f78f11592a80b0bf11160154f48897"
+  }
+ }
+}

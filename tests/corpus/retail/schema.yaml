@@ -1,0 +1,157 @@
+format_version: 1
+domain: retail
+seed: 20261213
+description: Synthetic online retail data. All names, e-mail addresses and values are made up.
+# types: bigint, int, double, boolean, date, timestamp (no time zone, microseconds), varchar, decimal(p,s)
+# JSON documents are stored as varchar (text), the way a VARIANT column arrives over a connector.
+tables:
+  dim_date:
+    primary_key: [date_key]
+    foreign_keys: []
+    columns:
+      date_key: int
+      full_date: date
+      year: int
+      quarter: int
+      month: int
+      month_name: varchar
+      day_of_month: int
+      day_of_week: int          # 1 = Monday ... 7 = Sunday
+      is_weekend: boolean
+      is_month_end: boolean
+  customers:
+    description: landing table; the same customer_id can appear more than once (late-arriving updates); soft deletes
+    primary_key: [customer_row_id]
+    foreign_keys:
+      - {columns: [referred_by], references: customers.customer_id}
+    columns:
+      customer_row_id: bigint
+      customer_id: bigint
+      email: varchar
+      first_name: varchar
+      last_name: varchar
+      full_name: varchar
+      phone: varchar
+      birth_date: date
+      gender: varchar
+      signup_ts: timestamp
+      region: varchar
+      country_code: varchar
+      city: varchar
+      postal_code: varchar
+      address_line1: varchar
+      address_line2: varchar      # NULL and '' both occur
+      loyalty_tier: varchar
+      marketing_opt_in: boolean
+      credit_limit: decimal(12,2)
+      lifetime_value: decimal(14,2)
+      score: double
+      num_children: int
+      preferred_language: varchar
+      preferred_channel: varchar
+      referral_code: varchar
+      referred_by: bigint
+      last_login_ts: timestamp
+      is_vip: boolean
+      notes: varchar              # sparse
+      tags_json: varchar          # sparse JSON text
+      utm_source: varchar         # sparse
+      utm_campaign: varchar       # sparse
+      device_type: varchar
+      loaded_at: timestamp
+      is_deleted: boolean
+  customer_dim_scd2:
+    description: slowly changing customer attributes, one row per version
+    primary_key: [customer_id, valid_from]
+    foreign_keys: []
+    columns:
+      customer_id: bigint
+      loyalty_tier: varchar
+      region: varchar
+      valid_from: date
+      valid_to: date              # 9999-12-31 for the open version
+      is_current: boolean
+  customer_stage:
+    description: incoming attribute snapshot to merge into the SCD2 dimension
+    primary_key: [customer_id]
+    foreign_keys: []
+    columns:
+      customer_id: bigint
+      loyalty_tier: varchar
+      region: varchar
+      effective_date: date
+  products:
+    primary_key: [product_id]
+    foreign_keys: []
+    columns:
+      product_id: bigint
+      sku: varchar
+      name: varchar
+      category: varchar
+      subcategory: varchar
+      brand: varchar
+      unit_cost: decimal(10,2)
+      list_price: decimal(10,2)
+      is_active: boolean
+      launched_on: date
+      attrs_json: varchar         # sparse JSON text
+  promotions:
+    primary_key: [promo_id]
+    foreign_keys: []
+    columns:
+      promo_id: bigint
+      code: varchar
+      discount_pct: decimal(5,2)
+      start_date: date
+      end_date: date
+      channel: varchar
+  orders:
+    primary_key: [order_id]
+    foreign_keys:
+      - {columns: [promo_id], references: promotions.promo_id}
+    columns:
+      order_id: bigint
+      customer_id: bigint         # refers to customers.customer_id (not unique there)
+      order_ts: timestamp
+      status: varchar
+      channel: varchar
+      promo_id: bigint
+      shipping_fee: decimal(8,2)
+      currency: varchar
+      is_deleted: boolean
+  order_items:
+    primary_key: [order_item_id]
+    foreign_keys:
+      - {columns: [order_id], references: orders.order_id}
+      - {columns: [product_id], references: products.product_id}
+    columns:
+      order_item_id: bigint
+      order_id: bigint
+      line_no: int
+      product_id: bigint
+      quantity: int
+      unit_price: decimal(10,2)
+      discount: decimal(10,2)
+      line_total: decimal(12,2)   # quantity * unit_price - discount; zero and negative values occur
+  returns:
+    primary_key: [return_id]
+    foreign_keys:
+      - {columns: [order_item_id], references: order_items.order_item_id}
+    columns:
+      return_id: bigint
+      order_item_id: bigint
+      return_ts: timestamp
+      reason: varchar
+      refund_amount: decimal(12,2)
+      restocked: boolean
+  events:
+    description: web events; event_id can repeat (retransmits); payload is JSON text
+    primary_key: [event_row_id]
+    foreign_keys: []
+    columns:
+      event_row_id: bigint
+      event_id: bigint
+      customer_id: bigint         # NULL for anonymous visitors
+      event_ts: timestamp
+      event_type: varchar         # view, add_to_cart, checkout, purchase
+      payload: varchar            # JSON text; some keys missing, arrays of different length
