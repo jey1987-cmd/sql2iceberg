@@ -1,0 +1,19 @@
+format_version: 1
+id: monthly_orders_to_char
+domain: retail
+source_dialect: snowflake
+complexity: L2
+constructs:
+- TO_CHAR with format string on a TIMESTAMP_NTZ column
+- GROUP BY expression
+- COUNT
+- SUM decimal
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'Added to cover a converter weakness found offline: for a plain column the converter cannot see that it is a timestamp, so TO_CHAR(col, ''YYYY-MM'') becomes CAST(col AS STRING) and the format is dropped (a DROPPED finding is reported). If the Spark result is not ''YYYY-MM'', this case fails for a real reason; do not edit expected.csv to make it pass.'
+- order_ts is a TIMESTAMP_NTZ column, so no time zone or session setting is involved. Format model 'YYYY-MM' (https://docs.snowflake.com/en/sql-reference/functions/to_char) corresponds to DuckDB strftime '%Y-%m' (https://duckdb.org/docs/stable/sql/functions/dateformat).
+- Sorted on two non-null text columns (order_month, channel), so NULL ordering is not involved; shipping_fees is a DECIMAL sum compared exactly.
