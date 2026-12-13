@@ -1,0 +1,23 @@
+format_version: 1
+id: top_lanes_per_carrier
+domain: logistics
+source_dialect: snowflake
+complexity: L2
+constructs:
+- JOIN
+- GROUP BY
+- SUM decimal
+- MIN
+- COUNT_IF
+- RANK window over aggregate
+- QUALIFY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- QUALIFY runs after GROUP BY and window functions (https://docs.snowflake.com/en/sql-reference/constructs/qualify); the RANK order has lane as tie-breaker, so ranks are unique and the order is total.
+- Credit notes (negative freight) and zero-cost replacements are in the data; SUM and MIN over DECIMAL are exact in all engines, so no rounding is involved.
+- Soft-deleted shipments are excluded with WHERE before grouping, which is the intended order here.

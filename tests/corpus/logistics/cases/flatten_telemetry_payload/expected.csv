@@ -1,0 +1,4 @@
+model,readings,temps_key_missing,temps_empty,readings_with_temps,temp_values,min_temp,max_temp,over_8,event_values,with_geo,northern,shock_readings
+TrackerA,1521,118,221,1182,2631,2.0,12.0,1017,567,894,456,244
+TrackerB,751,65,124,562,1224,2.0,12.0,485,279,467,225,102
+TrackerC,1821,148,282,1391,2983,2.0,12.0,1156,763,1083,557,269

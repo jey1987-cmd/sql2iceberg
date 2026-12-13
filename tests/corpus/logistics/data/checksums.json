@@ -1,0 +1,42 @@
+{
+ "seed": 20261214,
+ "size": "ci",
+ "tables": {
+  "dim_date": {
+   "rows": 1096,
+   "sha256": "42c64efe460dfbb5e6374892bce580ec44995f64e40fce364cd097c26041d828"
+  },
+  "carriers": {
+   "rows": 6,
+   "sha256": "53a9bd51990b33fe6800e1cfcef212ebf4be8584ccf4726582b17892274e3ce2"
+  },
+  "depots": {
+   "rows": 12,
+   "sha256": "75e73ec48a8662267ebc5c86308b48eaeeff209fe9a4b0ad1d98758484a5c185"
+  },
+  "routes": {
+   "rows": 42,
+   "sha256": "caa8d7771baadc1104dc2fc623de42dd6c207b102d84f603497c3bf27af97fff"
+  },
+  "shipments": {
+   "rows": 900,
+   "sha256": "e6c0e3e4174845b240cde01fe61f09d04a61798f637b5424ac80d2c8743a8609"
+  },
+  "shipment_events": {
+   "rows": 4841,
+   "sha256": "e7578af4876937d68e9d9e113832fe9d3d6934e0aa45b461bef59dc1a2208c74"
+  },
+  "devices": {
+   "rows": 60,
+   "sha256": "897e9e0c5d995615086e1336d52fa0dc8610f26027454e6a98a71688fd97324b"
+  },
+  "device_assignments": {
+   "rows": 229,
+   "sha256": "17b46cf74a11091aca2dd659d6162973789ea0fb245b19617de9e4df4fb6d1ab"
+  },
+  "device_readings": {
+   "rows": 4185,
+   "sha256": "87f1ac17d7880424fccaca5402a548c2572b4b6317ae9fc187d9eb996253d22a"
+  }
+ }
+}

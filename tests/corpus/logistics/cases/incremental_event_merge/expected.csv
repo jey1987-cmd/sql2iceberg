@@ -1,0 +1,9 @@
+event_type,event_rows,distinct_events,retracted,shipments,total_lag_seconds
+arrived_hub,888,888,11,888,12634573
+delivered,835,835,18,835,17303887
+departed_hub,871,871,16,871,21101587
+exception,72,72,2,72,1891903
+out_for_delivery,856,856,14,856,13163222
+picked_up,900,900,14,900,18903546
+returned,13,13,0,13,5925
+scan,182,182,0,165,1529451

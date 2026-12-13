@@ -1,0 +1,25 @@
+format_version: 1
+id: carrier_scorecard
+domain: logistics
+source_dialect: snowflake
+complexity: L2
+constructs:
+- JOIN
+- GROUP BY
+- COUNT_IF
+- IFF
+- conditional aggregation
+- SUM decimal
+- LISTAGG DISTINCT WITHIN GROUP
+- ROUND
+- NULL vs empty string
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- LISTAGG ignores NULLs and orders only with WITHIN GROUP (https://docs.snowflake.com/en/sql-reference/functions/listagg); DuckDB uses string_agg(DISTINCT x, '|' ORDER BY x). Every carrier has several service levels, so no group yields '' (Snowflake) versus NULL (DuckDB).
+- 'Division: Snowflake integer/decimal division returns an exact decimal rounded at scale (https://docs.snowflake.com/en/sql-reference/operators-arithmetic); DuckDB ''/'' is floating point (https://duckdb.org/docs/stable/sql/functions/numeric). damage_rate_pct is rounded after the division; the data was checked and no group is on a half-way tie (ROUND is half away from zero in both: https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric).'
+- recipient_phone is NULL in some rows and '' in others; both counts are reported and both engines keep them apart.
+- Credits (negative freight) and zero weights are counted; SUM of DECIMAL is exact in all engines. Soft-deleted shipments are excluded.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

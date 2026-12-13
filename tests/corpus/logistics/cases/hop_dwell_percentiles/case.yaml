@@ -1,0 +1,31 @@
+format_version: 1
+id: hop_dwell_percentiles
+domain: logistics
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- LAG window x2
+- string concatenation ||
+- DATEDIFF second
+- IN list
+- PERCENTILE_CONT WITHIN GROUP
+- CAST AS DOUBLE
+- UNION ALL
+- JOIN
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- Dedup keeps the row received last per event_id (ties broken by event_row_id); a retraction is a later row with is_deleted = true, so the is_deleted filter is applied AFTER choosing the latest row (a WHERE before QUALIFY would resurrect the retracted event).
+- 'PERCENTILE_CONT ignores NULLs and linearly interpolates between the two nearest values (https://docs.snowflake.com/en/sql-reference/functions/percentile_cont); DuckDB quantile_cont is also an interpolated quantile, position pos*(n-1) with linear interpolation (https://duckdb.org/docs/stable/sql/functions/aggregates). The row-position formula on the Snowflake side is not stated on the page I read, so equality with Type 7 interpolation is assumed; it was checked on a hand example in DuckDB (values 1,2,4,10: median 3.0, p90 8.2).'
+- Percentiles are of DOUBLE seconds, not rounded; float_tolerance 1e-9 absorbs last-digit differences in the interpolation arithmetic. PERCENTILE_CONT over integers could return a NUMBER in Snowflake, so the input is cast to DOUBLE on both sides.
+- DATEDIFF('second', a, b) counts second boundaries (https://docs.snowflake.com/en/sql-reference/functions/datediff); instants are whole seconds. No two milestone events of one shipment share a timestamp (checked), so the LAG order is total; event_id is a tie-breaker anyway.
+- Only milestone events are used; exception, scan and returned events are excluded, so hops are 'picked_up > arrived_hub' and so on. Shipments still in transit stop early, giving partial chains.
+- The oracle builds the hops by collecting each shipment's milestones in a list and pairing neighbours, not with LAG.
+- No timestamptz column is returned.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

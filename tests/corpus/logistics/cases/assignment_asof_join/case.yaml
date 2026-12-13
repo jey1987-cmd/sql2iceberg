@@ -1,0 +1,33 @@
+format_version: 1
+id: assignment_asof_join
+domain: logistics
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- LEFT JOIN as-of range join
+- open-ended interval (valid_to NULL)
+- EXCEPT
+- INTERSECT
+- UNION ALL
+- calendar spine (dim_date month ends)
+- CAST AS TIMESTAMP_NTZ
+- CAST AS DATE
+- CAST AS VARCHAR
+- COUNT
+- MIN
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'SCD2 as-of rule: valid_from <= reading_ts and (valid_to IS NULL or reading_ts < valid_to), so an interval is closed at the start and open at the end and an open interval (valid_to NULL, still riding) matches everything after valid_from. The data was checked: no reading matches two assignments, so the LEFT JOIN does not multiply rows.'
+- Readings outside every assignment (idle devices) keep a NULL shipment_id and are counted as unassigned_readings.
+- EXCEPT and INTERSECT remove duplicates and compare NULLs as equal in both engines; shipment_id is never NULL here.
+- 'Month-end spine: dim_date rows with is_month_end between 2024-01-31 and 2025-03-31; an assignment is open on a date when its UTC start date <= date and (its UTC end date >= date or it has no end). UTC dates come from CAST(CAST(x AS TIMESTAMP_NTZ) AS DATE), which relies on one assumption not verified against an account: casting TIMESTAMP_TZ to TIMESTAMP_NTZ keeps the wall clock of the value''s own offset, which is UTC here (the Snowflake data types page, https://docs.snowflake.com/en/sql-reference/data-types-datetime, and CONVERT_TIMEZONE page only say the zone information is dropped).'
+- The oracle looks the assignment up with a correlated subquery per reading, and takes the UTC date with CAST(timestamptz AS DATE) under TimeZone UTC.
+- The label column mixes a mode name, a total name and a date string; the date string is CAST AS VARCHAR in Snowflake (yyyy-mm-dd) and strftime in DuckDB.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

@@ -1,0 +1,31 @@
+format_version: 1
+id: flatten_telemetry_payload
+domain: logistics
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- PARSE_JSON
+- LATERAL FLATTEN
+- VARIANT path access (:)
+- nested path doc:geo.lat
+- cast with ::DOUBLE
+- ARRAY_SIZE
+- IS NOT NULL on missing key
+- IFF
+- COUNT_IF
+- JOIN
+- GROUP BY
+- MIN/MAX
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- FLATTEN without OUTER drops rows whose input is an empty array or a missing path (https://docs.snowflake.com/en/sql-reference/functions/flatten); readings with a missing or empty temps array contribute no temperature rows and are counted in temps_key_missing / temps_empty through ARRAY_SIZE, which is NULL for a missing key (n_temps IS NULL) and 0 for an empty array.
+- Payloads are JSON text (varchar); Snowflake parses them with PARSE_JSON. In the corpus the package assumes the same text form when it rewrites FLATTEN (see its known issues).
+- geo is a nested object present in about 60% of readings; the nested path yields NULL when geo is missing. 'events' arrays have 0 to 3 strings; shock is an optional number.
+- Temperatures have one decimal and are parsed as DOUBLE on both sides; over_8 uses a strict > 8.0, and 8.0 itself occurs in the data (not counted). float_tolerance 1e-9 for the min/max doubles.
+- temps are joined to devices by device_id; temp_stats and reading_stats are joined on the model, and every model has both, so the inner join loses nothing.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

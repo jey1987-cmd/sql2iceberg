@@ -1,0 +1,9 @@
+event_type,events_after_dedup,retracted,live,late_over_one_day,total_lag_seconds,without_note,empty_note,shipments
+arrived_hub,888,11,877,41,10757062,701,95,888
+delivered,835,18,817,60,15580186,638,87,835
+departed_hub,871,16,855,68,18685599,701,68,871
+exception,72,2,70,8,1590481,0,0,72
+out_for_delivery,856,14,842,42,11627913,666,79,856
+picked_up,900,14,886,59,16567771,694,92,900
+returned,13,0,13,0,5925,0,0,13
+scan,182,0,182,5,1529451,149,20,165

@@ -1,0 +1,28 @@
+format_version: 1
+id: incremental_event_merge
+domain: logistics
+source_dialect: snowflake
+complexity: L3
+constructs:
+- CREATE OR REPLACE TABLE AS
+- QUALIFY dedup in CTAS
+- MERGE INTO
+- WHEN MATCHED AND condition UPDATE
+- WHEN NOT MATCHED INSERT
+- subquery source with QUALIFY
+- multi-statement script
+- COUNT_IF
+- COUNT DISTINCT
+- DATEDIFF second
+- SUM
+- GROUP BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- Snowflake errors when one target row matches several source rows (https://docs.snowflake.com/en/sql-reference/sql/merge); the source subquery keeps one row per event_id and the target holds one row per event_id (deduplicated by the first statement), so no target row is matched twice. DuckDB's MERGE has the same rule (https://duckdb.org/docs/stable/sql/statements/merge_into), but the oracle uses UPDATE ... FROM plus INSERT, which does not depend on it.
+- 'The two load batches are split by event_row_id (<= 2400 first load, > 2400 second load) instead of by a timestamp, so the case does not depend on time zone or TIMESTAMP_TZ literal handling. Second-batch rows for events already loaded are retransmits or retractions: they update the row only when received later (s.received_ts > t.received_ts), otherwise they are ignored and not inserted.'
+- Timestamps are compared TIMESTAMP_TZ to TIMESTAMP_TZ (same type, no session zone involved). The result contains counts and second sums only, no timestamp column.
+- DATEDIFF('second', event_ts, received_ts) counts second boundaries (https://docs.snowflake.com/en/sql-reference/functions/datediff); whole-second instants; the oracle sums epoch differences.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

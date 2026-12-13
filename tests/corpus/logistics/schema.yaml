@@ -1,0 +1,158 @@
+format_version: 1
+domain: logistics
+seed: 20261214
+description: Synthetic parcel logistics data with depots in several time zones. All names, codes and values are made up.
+# types: bigint, int, double, boolean, date, timestamp (no time zone), timestamptz (UTC instant), varchar, decimal(p,s)
+# timestamptz columns hold UTC instants. In Snowflake they correspond to TIMESTAMP_TZ loaded with a +00:00 offset.
+# JSON documents are stored as varchar (text), the way a VARIANT column arrives over a connector.
+tables:
+  dim_date:
+    primary_key: [date_key]
+    foreign_keys: []
+    columns:
+      date_key: int
+      full_date: date
+      year: int
+      quarter: int
+      month: int
+      month_name: varchar
+      day_of_month: int
+      day_of_week: int          # 1 = Monday ... 7 = Sunday
+      is_weekend: boolean
+      is_month_end: boolean
+  carriers:
+    primary_key: [carrier_id]
+    foreign_keys: []
+    columns:
+      carrier_id: bigint
+      code: varchar
+      name: varchar
+      mode: varchar             # road, air, sea, rail
+      is_active: boolean
+      fuel_surcharge_pct: decimal(5,2)
+  depots:
+    primary_key: [depot_id]
+    foreign_keys: []
+    columns:
+      depot_id: bigint
+      code: varchar
+      name: varchar
+      city: varchar
+      country_code: varchar
+      tz_name: varchar          # IANA time zone name; Asia/Kolkata has a +05:30 offset and no DST
+      is_hub: boolean
+      opened_on: date
+  routes:
+    primary_key: [route_id]
+    foreign_keys:
+      - {columns: [origin_depot_id], references: depots.depot_id}
+      - {columns: [dest_depot_id], references: depots.depot_id}
+      - {columns: [carrier_id], references: carriers.carrier_id}
+    columns:
+      route_id: bigint
+      origin_depot_id: bigint
+      dest_depot_id: bigint
+      carrier_id: bigint
+      lane: varchar             # e.g. NYC1>BER1
+      distance_km: decimal(8,1)
+      sla_hours: int
+  shipments:
+    description: wide table; sparse columns; soft deletes; some credit notes (negative freight) and zero-weight documents
+    primary_key: [shipment_id]
+    foreign_keys:
+      - {columns: [carrier_id], references: carriers.carrier_id}
+      - {columns: [route_id], references: routes.route_id}
+      - {columns: [origin_depot_id], references: depots.depot_id}
+      - {columns: [dest_depot_id], references: depots.depot_id}
+    columns:
+      shipment_id: bigint
+      tracking_no: varchar
+      carrier_id: bigint
+      route_id: bigint
+      origin_depot_id: bigint
+      dest_depot_id: bigint
+      customer_ref: varchar
+      service_level: varchar
+      status: varchar           # delivered, in_transit, returned
+      created_ts: timestamptz
+      picked_up_ts: timestamptz
+      delivered_ts: timestamptz # NULL while in transit
+      promised_ts: timestamptz
+      weight_kg: decimal(9,3)
+      volume_m3: decimal(8,3)
+      declared_value: decimal(12,2)
+      freight_cost: decimal(10,2)
+      fuel_surcharge: decimal(10,2)
+      currency: varchar
+      pieces: int
+      is_fragile: boolean
+      is_hazmat: boolean
+      requires_signature: boolean
+      insured: boolean
+      sender_name: varchar
+      sender_city: varchar
+      recipient_name: varchar
+      recipient_city: varchar
+      recipient_postal: varchar
+      recipient_phone: varchar  # NULL and '' both occur
+      delivery_notes: varchar   # sparse
+      special_handling: varchar # sparse
+      attrs_json: varchar       # sparse JSON text
+      delivery_attempts: int
+      last_updated_ts: timestamptz
+      is_deleted: boolean
+      return_flag: boolean
+      damage_flag: boolean
+      customs_ref: varchar      # sparse
+  shipment_events:
+    description: scan events; event_id can repeat (retransmits); a later row with is_deleted = true retracts an event; some rows arrive days late
+    primary_key: [event_row_id]
+    foreign_keys:
+      - {columns: [shipment_id], references: shipments.shipment_id}
+      - {columns: [depot_id], references: depots.depot_id}
+    columns:
+      event_row_id: bigint
+      event_id: bigint
+      shipment_id: bigint
+      depot_id: bigint
+      event_ts: timestamptz
+      received_ts: timestamptz
+      event_type: varchar       # picked_up, arrived_hub, departed_hub, out_for_delivery, delivered, exception, scan, returned
+      status_note: varchar      # NULL and '' both occur; padded and mixed case
+      is_deleted: boolean
+  devices:
+    primary_key: [device_id]
+    foreign_keys: []
+    columns:
+      device_id: bigint
+      serial: varchar           # padded / mixed case
+      model: varchar
+      firmware: varchar         # sparse
+      purchased_on: date
+      is_retired: boolean
+  device_assignments:
+    description: SCD type 2 history of which device rode on which shipment; valid_to NULL while open
+    primary_key: [assignment_id]
+    foreign_keys:
+      - {columns: [device_id], references: devices.device_id}
+      - {columns: [shipment_id], references: shipments.shipment_id}
+    columns:
+      assignment_id: bigint
+      device_id: bigint
+      shipment_id: bigint
+      valid_from: timestamptz
+      valid_to: timestamptz
+      is_current: boolean
+  device_readings:
+    description: telemetry; reading_id can repeat (retransmits); payload is JSON text with arrays of different length and missing keys
+    primary_key: [reading_row_id]
+    foreign_keys:
+      - {columns: [device_id], references: devices.device_id}
+    columns:
+      reading_row_id: bigint
+      reading_id: bigint
+      device_id: bigint
+      reading_ts: timestamptz
+      battery_pct: int          # sometimes NULL
+      signal_dbm: int
+      payload: varchar          # JSON text: temps (array of numbers), geo (object), shock (number), events (array of strings)

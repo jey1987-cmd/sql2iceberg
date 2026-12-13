@@ -1,0 +1,7 @@
+carrier,mode,shipments,delivered,in_transit,returned,damaged,billed,credits,fuel_surcharge,zero_weight,phone_null,phone_empty,damage_rate_pct,service_levels
+ACM,road,40,36,4,0,1,11566.08,-527.94,800.26,0,5,1,2.5,economy|express|freight|standard
+BLU,rail,137,128,7,2,5,37125.61,-1393.92,1697.28,2,27,5,3.6,economy|express|freight|standard
+COR,sea,72,66,4,2,4,24769.80,0.00,2254.03,1,14,2,5.6,economy|express|freight|standard
+LUM,road,287,264,21,2,6,154007.49,-2370.16,12661.65,2,35,21,2.1,economy|express|freight|standard
+NWD,air,152,133,16,3,4,99734.24,-1002.54,11008.62,3,20,6,2.6,economy|express|freight|standard
+ZEN,air,193,178,11,4,2,63560.99,-636.11,7865.79,1,34,13,1.0,economy|express|freight|standard

@@ -1,0 +1,30 @@
+format_version: 1
+id: device_sessions_gap
+domain: logistics
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup
+- LAG window
+- DATEDIFF second
+- IFF
+- running SUM window ROWS UNBOUNDED PRECEDING
+- session numbering
+- COUNT_IF
+- MIN/MAX
+- JOIN
+- GROUP BY
+- CAST AS DOUBLE
+- ROUND
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'A new session starts when more than 7200 seconds passed since the previous reading of the same device. Gaps are 40-100 minutes inside a window and 2.5-6 hours where a silence was planted, or days between assignments; the data was checked: no gap is exactly 7200 seconds, so strict versus non-strict comparison cannot change the result.'
+- Retransmitted readings (same reading_id) are removed before LAG. battery_pct is NULL in about 3% of rows; MIN ignores NULLs and the NULL count is reported separately.
+- DATEDIFF('second', a, b) counts second boundaries (https://docs.snowflake.com/en/sql-reference/functions/datediff); whole-second instants. The oracle uses epoch() differences and a running count of gap rows.
+- avg_span_hours is a DOUBLE ratio rounded to 3 places (https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric); the unrounded values were checked and none is within 1e-6 of a half-way tie. float_tolerance 1e-9.
+- No timestamptz column is returned.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'

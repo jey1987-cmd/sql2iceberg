@@ -1,0 +1,28 @@
+format_version: 1
+id: late_event_dedup
+domain: logistics
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- QUALIFY
+- ROW_NUMBER dedup
+- COUNT_IF
+- IFF
+- DATEDIFF second
+- NULLIF
+- TRIM
+- COUNT DISTINCT
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- Dedup keeps the row received last per event_id (ties broken by event_row_id); a retraction is a later row with is_deleted = true, so the is_deleted filter is applied AFTER choosing the latest row (a WHERE before QUALIFY would resurrect the retracted event).
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
+- DATEDIFF('second', a, b) counts second boundaries (https://docs.snowflake.com/en/sql-reference/functions/datediff); every instant has whole seconds, so it equals the elapsed seconds. DuckDB oracle uses epoch() differences (https://duckdb.org/docs/stable/sql/functions/date for date_diff).
+- 'NULL and '''' status_note are counted separately: both engines keep '''' as a value, so without_note (NULL or blank after TRIM) is larger than empty_note.'
+- Rows received more than a day after the event (late arrivals) are counted per event type; the oracle picks the latest row with DISTINCT ON instead of a window function.
+- No timestamptz column is returned, only counts and second sums.

@@ -1,0 +1,32 @@
+format_version: 1
+id: on_time_local_sla
+domain: logistics
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- QUALIFY dedup x2
+- CONVERT_TIMEZONE 3-argument
+- CAST AS TIMESTAMP_NTZ
+- CAST AS DATE
+- DATE_TRUNC
+- DATEDIFF second
+- IFF
+- conditional aggregation
+- JOIN
+- GROUP BY
+- ROUND
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'Time zones: in Snowflake the instant columns are TIMESTAMP_TZ holding UTC (+00:00); in the corpus they are UTC instants. TIMESTAMP means TIMESTAMP_NTZ unless TIMESTAMP_TYPE_MAPPING is changed, TIMESTAMP_NTZ operations ignore time zones and TIMESTAMP_LTZ operations use the session TIMEZONE parameter (https://docs.snowflake.com/en/sql-reference/data-types-datetime). CONVERT_TIMEZONE with three arguments reads the NTZ input as wall-clock time in the source zone and returns TIMESTAMP_NTZ (https://docs.snowflake.com/en/sql-reference/functions/convert_timezone). This query uses only that 3-argument form on an explicit NTZ cast of the instant with source zone ''UTC'', so the session TIMEZONE does not enter the result. NOT VERIFIED against an account: (a) CAST(TIMESTAMP_TZ AS TIMESTAMP_NTZ) keeps the wall clock of the value''s own offset, which is UTC here (the docs only say the zone information is dropped); (b) CONVERT_TIMEZONE accepts a column as the target zone. The result contains no TIMESTAMP_TZ
+  column, only NTZ wall-clock values, dates and numbers.'
+- 'DuckDB oracle: timezone(zone, instant) on a TIMESTAMPTZ returns the local wall-clock TIMESTAMP in that IANA zone (https://duckdb.org/docs/stable/sql/functions/timestamptz); this overload was checked by running DuckDB 2.0.1 (the docs page shows the timestamp overload and an example with a TIMESTAMPTZ literal). The DuckDB session TimeZone is UTC. The oracle never uses CONVERT_TIMEZONE, so it does not share the converter''s or SQLGlot''s time zone handling.'
+- 'The planted instants were derived by hand from the zone rules and checked with DuckDB: US 2024-03-10 07:00Z and 2024-11-03 06:00Z, EU 2024-03-31 01:00Z and 2024-10-27 01:00Z, Sydney 2024-04-06 16:00Z and 2024-10-05 16:00Z; Asia/Kolkata is +05:30 all year.'
+- 'on_time_local compares the delivered local date with the promised local date in the destination depot''s zone; on_time_exact compares instants. They disagree whenever a delivery is late by less than the rest of the local day, and around DST changes and local midnight (the ten shipments 1-10 are planted exactly on such edges: for example both timestamps print as 02:30 local on a fall-back day while the instants are an hour apart).'
+- A shipment's delivered_month is the month of the LOCAL delivery time; DATE_TRUNC is taken on the NTZ value and cast to DATE on both sides (DuckDB date_trunc returns a TIMESTAMP).
+- 'Division: https://docs.snowflake.com/en/sql-reference/operators-arithmetic versus https://duckdb.org/docs/stable/sql/functions/numeric; on_time_local_pct is rounded after the division and the data was checked: no group is on a half-way tie.'
+- Dedup keeps the row received last per event_id (ties broken by event_row_id); a retraction is a later row with is_deleted = true, so the is_deleted filter is applied AFTER choosing the latest row (a WHERE before QUALIFY would resurrect the retracted event). Retracted delivery events remove the shipment from the result (18 delivered events are retracted in the data).
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns, so the default is not relied on.'
