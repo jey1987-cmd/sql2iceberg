@@ -30,8 +30,11 @@ def test_lineage_corpus_sources():
 
 
 def test_dropped_format_is_flagged():
-    r = convert_statement("SELECT TO_VARCHAR(ts, 'YYYY-MM-DD') FROM o")
+    # 'YYYY-MM-DD' is now converted to DATE_FORMAT (see test_convert.py); a month name or number format still cannot be
+    r = convert_statement("SELECT TO_VARCHAR(ts, 'DD MON YYYY') FROM o")
     assert r.status == "review" and any(f.code == "DROPPED" for f in r.findings)
+    r = convert_statement("SELECT TO_VARCHAR(ts, 'YYYY-MM-DD') FROM o")
+    assert r.status == "converted" and "DATE_FORMAT(ts, 'yyyy-MM-dd')" in r.spark_sql
 
 
 def test_unknown_spark_functions_unsupported():

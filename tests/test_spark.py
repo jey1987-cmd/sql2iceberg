@@ -59,3 +59,13 @@ def test_verify_flow_catches_dateadd_type_change(sf2i_spark):
     case = Path(__file__).parent.parent / "examples" / "cases" / "dateadd_timestamp"
     ver = verify_case(case, spark=sf2i_spark)
     assert ver.outcome == "fail" and ver.conversion_status == "review"
+
+
+def test_to_char_date_format_runs_in_spark_and_matches_snowflake_output(sf2i_spark, tables, sf2i_convert):
+    """TO_CHAR(ts, fmt) on a plain column used to lose the format (CAST AS STRING); check what Spark returns now."""
+    r = sf2i_convert(
+        "SELECT TO_CHAR(ts, 'YYYY-MM') AS ym, TO_CHAR(ts, 'DD/MM/YY HH24:MI') AS d, TO_CHAR(ts, 'HH12:MI AM') AS t12 "
+        "FROM orders WHERE id = 2"
+    )
+    row = sf2i_spark.sql(r.spark_sql).collect()[0]
+    assert (row.ym, row.d, row.t12) == ("2026-01", "20/01/26 08:00", "08:00 AM")

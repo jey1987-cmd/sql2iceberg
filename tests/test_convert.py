@@ -127,3 +127,43 @@ def test_datediff_counts_boundaries_for_sql_server_but_not_for_mysql():
 def test_oracle_rownum_is_flagged_unsupported():
     r = convert_statement("SELECT a FROM t WHERE ROWNUM <= 10", dialect="oracle")
     assert r.status == UNSUPPORTED and "ROWNUM" in codes(r)
+
+
+@pytest.mark.parametrize(
+    "fmt,pattern",
+    [
+        ("YYYY-MM", "yyyy-MM"),
+        ("YYYY-MM-DD HH24:MI:SS", "yyyy-MM-dd HH:mm:ss"),
+        ("YYYY-MM-DD HH24:MI:SS.FF3", "yyyy-MM-dd HH:mm:ss.SSS"),
+        ("DD/MM/YY", "dd/MM/yy"),
+        ("HH12:MI AM", "hh:mm a"),
+        ("yyyy-mm-dd", "yyyy-MM-dd"),
+        ('YYYY "at" HH24', "yyyy 'at' HH"),
+    ],
+)
+@pytest.mark.parametrize("func", ["TO_CHAR", "TO_VARCHAR"])
+def test_to_char_date_format_is_kept_for_untyped_columns(func, fmt, pattern):
+    """SQLGlot drops the format when it cannot see that the column is a timestamp; a date format model proves it."""
+    r = convert_statement(f"SELECT {func}(ts, '{fmt}') AS m FROM t")
+    assert r.status == CONVERTED and "DROPPED" not in codes(r)
+    assert r.spark_sql == "SELECT DATE_FORMAT(ts, '" + pattern.replace("'", chr(92) + "'") + "') AS m FROM t"
+
+
+@pytest.mark.parametrize(
+    "fmt",
+    ["999.99", "DD MON YYYY", "HH:MI", "HH12:MI", "HH24:MI AM", "YYYY-MM-DD HH24:MI:SS.FF", "TZH:TZM", '"at"', ""],
+)
+def test_to_char_formats_that_cannot_be_translated_stay_flagged(fmt):
+    r = convert_statement(f"SELECT TO_CHAR(x, '{fmt}') FROM t")
+    assert "DROPPED" in codes(r), "a format that is not translated must still be reported as dropped"
+
+
+def test_to_char_without_format_and_typed_input_are_unchanged():
+    assert convert_statement("SELECT TO_CHAR(x) FROM t").spark_sql == "SELECT CAST(x AS STRING) FROM t"
+    r = convert_statement("SELECT TO_CHAR(CAST(x AS DATE), 'YYYY-MM-DD') FROM t")
+    assert r.spark_sql == "SELECT DATE_FORMAT(CAST(x AS DATE), 'yyyy-MM-dd') FROM t" and r.status == CONVERTED
+
+
+def test_to_char_date_format_applies_to_other_source_dialects():
+    r = convert_statement("SELECT TO_CHAR(ts, 'YYYY-MM-DD HH24:MI:SS') FROM t", dialect="postgres")
+    assert r.spark_sql == "SELECT DATE_FORMAT(ts, 'yyyy-MM-dd HH:mm:ss') FROM t"

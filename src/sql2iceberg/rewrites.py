@@ -12,6 +12,8 @@ Applied to the Snowflake syntax tree before it is written as Spark SQL (see ``co
 
 from __future__ import annotations
 
+import re
+
 from sqlglot import exp
 
 
@@ -57,8 +59,53 @@ def _sorted_array(values: exp.Expression, distinct: bool, keys: list[tuple[exp.E
 BOUNDARY_DATEDIFF_DIALECTS = ("snowflake", "tsql")
 
 
+# date/time format elements of a TO_CHAR / TO_VARCHAR format model and their Spark (Java) pattern letters.
+# Only elements whose meaning is the same in Snowflake, Postgres and Oracle are listed; anything else (month and day
+# names, HH without 24/12, time zones, number formats such as '999.99') makes the rewrite give up and the format stays
+# reported as dropped.
+_FORMAT_TOKENS = re.compile(r"YYYY|YY|MM|DD|HH24|HH12|MI|SS|FF[1-9]|AM|PM|[-/:., ]|\"[^\"]*\"", re.IGNORECASE)
+_FORMAT_JAVA = {"YYYY": "yyyy", "YY": "yy", "MM": "MM", "DD": "dd", "HH24": "HH", "HH12": "hh", "MI": "mm", "SS": "ss"}
+
+
+def date_format_pattern(fmt: str) -> str | None:
+    """Spark ``date_format`` pattern for a date/time format model, or None if any part is not understood."""
+    out, pos = [], 0
+    elements: set[str] = set()
+    while pos < len(fmt):
+        m = _FORMAT_TOKENS.match(fmt, pos)
+        if m is None:
+            return None
+        tok = m.group(0).upper()
+        if tok in _FORMAT_JAVA:
+            out.append(_FORMAT_JAVA[tok])
+            elements.add(tok)
+        elif tok.startswith("FF"):
+            out.append("S" * int(tok[2:]))
+            elements.add("FF")
+        elif tok in ("AM", "PM"):
+            out.append("a")
+            elements.add("AMPM")
+        elif tok.startswith('"'):
+            literal = m.group(0)[1:-1]          # keep the original case of quoted text
+            out.append("'" + literal.replace("'", "''") + "'" if literal else "")
+        else:
+            out.append(tok)            # separator
+        pos = m.end()
+    if ("AMPM" in elements) != ("HH12" in elements):
+        return None                    # AM/PM needs the 12-hour clock and the 12-hour clock needs AM/PM
+    if not elements - {"AMPM"}:
+        return None                    # no date or time element at all
+    return "".join(out)
+
+
 def spark_semantics(node: exp.Expression, boundary_datediff: bool = True) -> exp.Expression:
     """Expression-level rewrites; use with ``tree.transform`` (``boundary_datediff``: see BOUNDARY_DATEDIFF_DIALECTS)."""
+    if isinstance(node, exp.ToChar) and isinstance(node.args.get("format"), exp.Literal) and node.args["format"].is_string:
+        # SQLGlot only turns TO_CHAR(x, fmt) into date_format when it knows x is a date or timestamp; for a plain column
+        # it keeps ToChar and the Spark generator silently drops the format. A date/time format model proves x is temporal.
+        pattern = date_format_pattern(node.args["format"].name)
+        if pattern is not None:
+            return exp.Anonymous(this="DATE_FORMAT", expressions=[node.this.copy(), exp.Literal.string(pattern)])
     if isinstance(node, exp.WithinGroup) and isinstance(node.this, exp.PercentileCont):
         keys = _order_keys(node.args.get("expression"))
         p = node.this.this

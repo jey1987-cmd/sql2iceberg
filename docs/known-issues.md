@@ -25,6 +25,6 @@ Run `SQL2ICE_ICEBERG=1 pytest -m spark` with network access to Maven Central.
 
 ## Found while building the synthetic corpus (Spark 3.5.6)
 
-- `TO_VARCHAR(ts, 'YYYY-MM-DD')` becomes `CAST(ts AS STRING)`: the format is dropped (SQLGlot only logs a warning). Now flagged DROPPED.
+- `TO_CHAR` / `TO_VARCHAR(x, fmt)` on a column whose type SQLGlot cannot see used to become `CAST(x AS STRING)` and the format was dropped (SQLGlot only logs a warning). A date/time format model (`YYYY`, `YY`, `MM`, `DD`, `HH24`, `HH12` with `AM`/`PM`, `MI`, `SS`, `FF1`..`FF9`, separators and quoted text) is now converted to `DATE_FORMAT(x, 'yyyy-MM-dd ...')`. Formats the converter does not understand (number formats such as `'999.99'`, month and day names, plain `HH`, time zone elements, `FF` without a digit) are still converted to a plain cast and flagged DROPPED.
 - `MONTHNAME(x)` is emitted unchanged and Spark has no such function. Now flagged unsupported.
 - `payload:user.id::NUMBER` can come out as `GET_PATH(...)`, which Spark lacks. Now flagged unsupported.

@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/). While the version is below 1.0, minor releases may change behaviour.
 
+## [Unreleased]
+
+### Fixed
+- `TO_CHAR(col, 'YYYY-MM')` and `TO_VARCHAR(col, fmt)` on a column of unknown type no longer lose the format. A date/time format model is converted to Spark `DATE_FORMAT` with the matching pattern (found by the new SQL corpus: the old output grouped by full timestamp). Number formats and format elements that cannot be mapped safely are still reported as DROPPED.
+
 ## [0.2.2] - 2026-11-10
 
 ### Fixed (non-Snowflake sources)
