@@ -1,0 +1,26 @@
+format_version: 1
+id: monthly_revenue_running_total
+domain: retail
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- JOIN
+- DATE_TRUNC
+- CAST AS DATE
+- GROUP BY
+- SUM window ROWS UNBOUNDED PRECEDING
+- LAG window
+- NULLIF
+- CAST AS DOUBLE
+- ROUND
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE.
+- 'Division: Snowflake integer/decimal division returns an exact decimal rounded at scale (https://docs.snowflake.com/en/sql-reference/operators-arithmetic); DuckDB ''/'' is floating point (https://duckdb.org/docs/stable/sql/functions/numeric). Ratios are rounded after the division and the data was checked for exact half-way ties (see round note).'
+- 'ROUND ties: both engines round half away from zero (https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric). mom_pct is a DOUBLE rounded to 2 places; the data was checked and no value lies within 1e-6 of a half-way tie.'
+- The first month (2023-12, one planted order on 2023-12-31 23:59:59) has no previous month, so LAG is NULL and mom_pct is NULL on both sides.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

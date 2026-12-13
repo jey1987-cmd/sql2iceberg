@@ -1,0 +1,24 @@
+format_version: 1
+id: returns_by_category
+domain: retail
+source_dialect: snowflake
+complexity: L2
+constructs:
+- JOIN
+- LEFT JOIN
+- GROUP BY
+- COUNT_IF
+- IFF
+- conditional aggregation
+- LISTAGG DISTINCT WITHIN GROUP
+- ROUND
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- LISTAGG ignores NULLs and orders only with WITHIN GROUP (https://docs.snowflake.com/en/sql-reference/functions/listagg); DuckDB uses string_agg(DISTINCT x, ',' ORDER BY x). Categories whose lines have no returns would give '' in Snowflake and NULL in DuckDB; every category here has returns, so the data avoids that difference.
+- 'Division: Snowflake integer/decimal division returns an exact decimal rounded at scale (https://docs.snowflake.com/en/sql-reference/operators-arithmetic); DuckDB ''/'' is floating point (https://duckdb.org/docs/stable/sql/functions/numeric). Ratios are rounded after the division and the data was checked for exact half-way ties (see round note).'
+- 'ROUND ties: both engines round half away from zero (https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric). return_rate_pct was checked: no group is on a half-way tie.'
+- Each order item has at most one return, so the LEFT JOIN does not multiply rows.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

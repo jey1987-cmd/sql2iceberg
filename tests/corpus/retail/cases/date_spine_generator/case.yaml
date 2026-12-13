@@ -1,0 +1,24 @@
+format_version: 1
+id: date_spine_generator
+domain: retail
+source_dialect: snowflake
+complexity: L2
+constructs:
+- GENERATOR
+- SEQ4
+- ROW_NUMBER window
+- DATEADD
+- TABLE()
+- LEFT JOIN
+- CAST AS DATE
+- COUNT
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: GENERATOR/SEQ4 table function has no Spark equivalent; the converter flags it as unsupported
+notes:
+- Snowflake SEQ4 values are not guaranteed gap-free, so the query numbers rows with ROW_NUMBER() OVER (ORDER BY SEQ4()) - 1.
+- The range 2024-02-26 .. 2024-03-03 includes the leap day 2024-02-29.
+- GENERATOR has no Spark equivalent; sql2iceberg reports it as unsupported (see its known issues). This case is expected to stay xfail until a rewrite to sequence()/range() exists.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

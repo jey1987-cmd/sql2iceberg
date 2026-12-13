@@ -1,0 +1,25 @@
+format_version: 1
+id: dedup_customers_latest
+domain: retail
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- SELECT * with QUALIFY
+- ROW_NUMBER dedup
+- COUNT_IF
+- NULLIF
+- TRIM
+- COUNT DISTINCT
+- LENGTH
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'
+- NULL and empty-string address_line2 are counted separately; Snowflake and DuckDB both treat '' as a value, not NULL.
+- COUNT_IF in Snowflake is written as COUNT(*) FILTER (WHERE ...) in the DuckDB oracle.
+- LENGTH counts characters in Snowflake and DuckDB; names with accents (José, Zoë, Łukasz) make a byte count differ, so this checks that no engine uses bytes.

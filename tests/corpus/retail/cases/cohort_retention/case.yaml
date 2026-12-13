@@ -1,0 +1,28 @@
+format_version: 1
+id: cohort_retention
+domain: retail
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- JOIN
+- MIN aggregate
+- DATE_TRUNC
+- CAST AS DATE
+- DATEDIFF month
+- SELECT DISTINCT
+- IFF
+- COUNT with conditional NULL
+- pivot-style columns
+- ROUND
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- DATEDIFF('month', a, b) counts month boundaries crossed, not elapsed months (https://docs.snowflake.com/en/sql-reference/functions/datediff); DuckDB date_diff counts boundaries too (https://duckdb.org/docs/stable/sql/functions/date). The oracle uses year*12+month arithmetic instead, which is the same quantity for month-start dates, and Spark's months_between does NOT match it, so this case checks the converter's DATEDIFF rewrite.
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE.
+- 'Division: Snowflake integer/decimal division returns an exact decimal rounded at scale (https://docs.snowflake.com/en/sql-reference/operators-arithmetic); DuckDB ''/'' is floating point (https://duckdb.org/docs/stable/sql/functions/numeric). Ratios are rounded after the division and the data was checked for exact half-way ties (see round note).'
+- 'ROUND ties: both engines round half away from zero (https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric). One cohort (2024-04) has 1 of 16 customers retained: 100*1/16 = 6.25 is an exact half-way tie, kept on purpose; 6.25 is exactly representable in binary so all engines give 6.3.'
+- Planted month-end orders (2024-01-31, 2024-02-29 23:59:59, 2024-12-31 00:00:00, 2023-12-31 23:59:59) land in the cohort of their own month.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

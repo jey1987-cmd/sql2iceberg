@@ -1,0 +1,28 @@
+format_version: 1
+id: scd2_merge
+domain: retail
+source_dialect: snowflake
+complexity: L3
+constructs:
+- CREATE OR REPLACE TABLE AS
+- MERGE INTO
+- WHEN MATCHED UPDATE
+- WHEN NOT MATCHED INSERT
+- UNION ALL staging
+- JOIN
+- LEFT JOIN
+- DATEADD day
+- TO_DATE
+- multi-statement script
+- SCD type 2
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- Snowflake errors when one target row matches several source rows (https://docs.snowflake.com/en/sql-reference/sql/merge); the staged source has one closing row per customer, so no target row is matched twice. DuckDB's MERGE has the same rule (https://duckdb.org/docs/stable/sql/statements/merge_into), but the oracle uses UPDATE + INSERT, which does not depend on it.
+- The merge key is NULL for the rows that open a new version; NULL never equals anything, so they are always inserted.
+- The USING query reads the seed table customer_dim_scd2, not the table being merged into, so the source is stable while the target changes.
+- customer_stage holds one row per customer, including unchanged customers (no new version) and new customer ids (insert only).
+- valid_to is the day before effective_date (DATEADD(day, -1, ...)); on DATE values Snowflake and DuckDB both return a DATE.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

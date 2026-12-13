@@ -1,0 +1,30 @@
+format_version: 1
+id: segments_set_ops
+domain: retail
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- INTERSECT
+- EXCEPT
+- UNION ALL
+- correlated scalar subquery
+- EXISTS
+- NOT EXISTS
+- QUALIFY dedup
+- YEAR()
+- SELECT DISTINCT
+- LEFT JOIN
+- COALESCE
+- CAST AS DOUBLE
+- AVG
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- Set operators remove duplicates; INTERSECT and EXCEPT compare NULLs as equal in both engines, but customer_id is never NULL in these inputs.
+- AVG is taken over DOUBLE values so the comparison 'order above the customer's own average' does not depend on each engine's DECIMAL scale for AVG.
+- 'never_ordered customers can still have returns: returns attach to cancelled orders too, which are excluded from ''valid'' orders. That is a property of the data, not an error.'
+- Soft-deleted customers are removed after choosing the latest row of each customer (the oracle uses arg_max over loaded_at, customer_row_id).
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

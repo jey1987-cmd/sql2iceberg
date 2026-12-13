@@ -1,0 +1,28 @@
+format_version: 1
+id: date_spine_moving_avg
+domain: retail
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- calendar spine from dim_date
+- LEFT JOIN
+- COALESCE
+- IFF
+- SUM/AVG/COUNT window ROWS 6 PRECEDING
+- date range BETWEEN
+- GROUP BY month
+- MIN/MAX aggregates
+- CAST AS DOUBLE
+- ROUND
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- The window is ROWS-based over a gap-free daily spine, so it is 7 calendar days (the first 6 days of the range have shorter windows, shown by min_window_days).
+- DuckDB date_trunc on a DATE returns a TIMESTAMP (https://duckdb.org/docs/stable/sql/functions/date), so both sides CAST the result to DATE.
+- 'ROUND ties: both engines round half away from zero (https://docs.snowflake.com/en/sql-reference/functions/round, https://duckdb.org/docs/stable/sql/functions/numeric). best_7d_avg is a DOUBLE rounded to 2 places; no value lies within 1e-6 of a half-way tie.'
+- is_weekend in dim_date is ISO day 6 or 7; the oracle builds its own spine and derives weekends from DuckDB's dayofweek (0 = Sunday, 6 = Saturday).
+- Includes the leap day 2024-02-29 and month ends; the oracle builds the spine with generate_series, independent of dim_date.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

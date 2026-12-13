@@ -1,0 +1,7 @@
+category,lines_sold,lines_returned,refunded,positive_sales,adjustments,return_rate_pct,reasons
+Apparel,352,24,4273.27,83222.66,-197.07,6.8,"changed_mind,damaged,late,not_as_described,wrong_size"
+Books,257,14,791.25,27252.70,-361.39,5.4,"changed_mind,damaged,late,not_as_described,wrong_size"
+Electronics,205,26,1999.52,22495.75,-215.66,12.7,"changed_mind,damaged,late,not_as_described,wrong_size"
+Home,1964,139,12042.92,233021.21,-1538.70,7.1,"changed_mind,damaged,late,not_as_described,wrong_size"
+Outdoor,505,33,2481.22,51369.30,-505.64,6.5,"changed_mind,damaged,late,not_as_described,wrong_size"
+Toys,496,41,4969.17,83824.37,-249.23,8.3,"changed_mind,damaged,late,not_as_described,wrong_size"

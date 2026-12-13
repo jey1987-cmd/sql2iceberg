@@ -1,0 +1,16 @@
+region,email,net_spend,orders,spend_rank
+East,chloé.haddad2@example.test,23829.05,85,1
+East,josé.garcía5@example.test,9906.10,26,2
+East,łukasz.silva9@example.test,5395.58,16,3
+North,grace.johansson1@example.test,49943.67,137,1
+North,søren.nguyễn6@example.test,6481.18,18,2
+North,uma.rossi31@example.test,3818.97,7,3
+South,nora.li14@example.test,5215.69,8,1
+South,uma.kowalski8@example.test,3951.58,19,2
+South,farid.singh22@example.test,2450.99,7,3
+West,zoë.silva3@example.test,12694.20,45,1
+West,elena.kowalski7@example.test,7292.90,18,2
+West,lena.dubois10@example.test,7237.55,16,3
+unknown,tariq.rossi4@example.test,10983.86,33,1
+unknown,hiro.okafor33@example.test,3299.70,7,2
+unknown,zoë.tanaka107@example.test,612.99,2,3

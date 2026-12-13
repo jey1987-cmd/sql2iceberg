@@ -1,0 +1,26 @@
+format_version: 1
+id: flatten_purchase_lines
+domain: retail
+source_dialect: snowflake
+complexity: L3
+constructs:
+- multi-CTE
+- PARSE_JSON
+- LATERAL FLATTEN
+- VARIANT path access (:)
+- 'cast with ::'
+- ARRAY_SIZE
+- QUALIFY dedup
+- JOIN
+- GROUP BY
+- UNION ALL
+- COUNT DISTINCT
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- FLATTEN without OUTER drops rows whose input is an empty array or a missing path (https://docs.snowflake.com/en/sql-reference/functions/flatten); the oracle's UNNEST behaves the same, and those events are counted by the separate (no lines) branch.
+- Payloads are stored as JSON text (varchar). In Snowflake the query parses it with PARSE_JSON; the package assumes the same text form when it rewrites FLATTEN (see its known issues).
+- Data plants missing 'items' keys and empty arrays; items arrays have 0 to 3 elements.
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

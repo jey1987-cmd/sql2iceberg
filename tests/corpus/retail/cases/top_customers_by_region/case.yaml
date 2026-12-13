@@ -1,0 +1,25 @@
+format_version: 1
+id: top_customers_by_region
+domain: retail
+source_dialect: snowflake
+complexity: L2
+constructs:
+- CTE
+- JOIN
+- GROUP BY
+- COUNT DISTINCT
+- RANK window
+- QUALIFY
+- ROW_NUMBER dedup
+- COALESCE
+- LOWER/TRIM
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'NULL ordering: Snowflake puts NULLs last on ASC and first on DESC by default (https://docs.snowflake.com/en/sql-reference/constructs/order-by); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'
+- QUALIFY runs after WHERE, GROUP BY and window functions (https://docs.snowflake.com/en/sql-reference/constructs/qualify); the soft-delete filter is applied after picking the latest row (not before), otherwise an older row of a deleted customer would come back.
+- RANK keeps ties, so a region can return more than 3 rows; the order is still total because email is unique per customer.
+- Unicode letters occur in e-mail addresses; only LOWER is used (no UPPER), which agrees in all engines for these characters.

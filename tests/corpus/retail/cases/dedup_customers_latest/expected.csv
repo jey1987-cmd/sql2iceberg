@@ -1,0 +1,5 @@
+loyalty_tier,customers,soft_deleted,no_phone,addr2_null,addr2_empty,distinct_emails,shortest_first_name
+bronze,77,0,12,36,6,77,3
+gold,106,3,36,48,8,106,3
+platinum,81,2,20,42,9,81,3
+silver,96,6,27,48,10,96,3
