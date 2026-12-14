@@ -22,3 +22,20 @@ jobs:
       - run: ruff check src tests
       - run: pytest -q -m "not spark"
       - run: python -m build && twine check dist/*
+  corpus:
+    # The SQL corpus on real Spark + Iceberg: converted SQL and generated PySpark scripts against the DuckDB oracle results.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -e ".[pytest]" "pyspark>=4.1,<4.2" duckdb pyyaml pyarrow tzdata
+      - run: curl -fsSL -o "$RUNNER_TEMP/iceberg.jar" https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-4.1_2.13/1.12.0/iceberg-spark-runtime-4.1_2.13-1.12.0.jar
+      - run: pytest tests/corpus -q
+        env:
+          ICEBERG_JAR: ${{ runner.temp }}/iceberg.jar

@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
 
 _MISSING = [m for m in ("duckdb", "yaml", "pyarrow") if importlib.util.find_spec(m) is None]
 if _MISSING:  # collect nothing, but say so in the report header (not a silent skip)
-    collect_ignore = ["test_corpus.py"]
+    collect_ignore = ["test_corpus.py", "test_corpus_pyspark.py"]
 
 
 def pytest_report_header(config):
@@ -49,7 +49,7 @@ def corpus_spark(tmp_path_factory):
         .config("spark.ui.enabled", "false")
         .config("spark.sql.shuffle.partitions", "2")
         .config("spark.sql.session.timeZone", "UTC")
-        .config("spark.jars", jar)
+        .config("spark.driver.extraClassPath", str(Path(jar).resolve()))  # local mode: no jar copy step, so no winutils needed on Windows
         .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
         .config(f"spark.sql.catalog.{CATALOG}", "org.apache.iceberg.spark.SparkCatalog")
         .config(f"spark.sql.catalog.{CATALOG}.type", "hadoop")
