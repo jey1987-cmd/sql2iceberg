@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/). While the version is below 1.0, minor releases may change behaviour.
 
-## [Unreleased]
+## [0.2.6] - 2026-12-13
 
 ### Added
 - 22 corpus cases in PostgreSQL (11) and Oracle (11) SQL, in all four domains (64 cases in total). Ten convert correctly (five per dialect); 12 are recorded as strict xfail
