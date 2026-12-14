@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/). While the version is below 1.0, minor releases may change behaviour.
 
+## [0.2.4] - 2026-12-13
+
+### Changed
+- Maintenance release: version bump only, no functional changes since 0.2.3.
+
 ## [0.2.3] - 2026-12-13
 
 ### Fixed
