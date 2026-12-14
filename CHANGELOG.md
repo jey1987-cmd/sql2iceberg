@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/). While the version is below 1.0, minor releases may change behaviour.
 
+## [Unreleased]
+
+### Added
+- 22 corpus cases in PostgreSQL (11) and Oracle (11) SQL, in all four domains (64 cases in total). Ten convert correctly (five per dialect); 12 are recorded as strict xfail
+  known gaps with their causes (see `docs/known-issues.md`): several give a different result without any warning (Oracle `ADD_MONTHS` at month end, Oracle `||` with NULL,
+  PostgreSQL `EXTRACT(DOW)`, integer division, `::numeric`).
+
 ## [0.2.5] - 2026-12-13
 
 ### Added

@@ -14,7 +14,7 @@
 Take the SQL in your code base, convert it to **PySpark**, persist the result as **Apache Iceberg** tables, expose those
 tables to **Snowflake, AWS (Glue/Athena) and GCP (BigQuery)**, and **validate** the migration.
 
-**Built for any SQL code base and any industry, tested end to end on Snowflake.** A bundled SQL corpus (retail, finance, logistics, healthcare claims; 42 complex cases) lets you [validate the conversion before you migrate](#validate-before-you-migrate-pick-a-corpus-convert-test). Snowflake, Postgres, MySQL, SQL Server and Oracle SQL are
+**Built for any SQL code base and any industry, tested end to end on Snowflake.** A bundled SQL corpus (retail, finance, logistics, healthcare claims; 64 complex cases in Snowflake, PostgreSQL and Oracle SQL) lets you [validate the conversion before you migrate](#validate-before-you-migrate-pick-a-corpus-convert-test). Snowflake, Postgres, MySQL, SQL Server and Oracle SQL are
 parsed and converted (any dialect SQLGlot supports can be added). The full path, source to Iceberg to three target platforms, was
 run against real Snowflake, AWS and Google Cloud accounts; the other databases are experimental.
 
@@ -137,7 +137,7 @@ Worked examples from real runs (configs, plans, results): [docs/examples.md](htt
 
 Your SQL is not tied to one industry, and neither is the converter: the risky parts are constructs (window functions, `QUALIFY`,
 `MERGE`, `FLATTEN`, pivots, time zones, rounding), not business domains. The repository ships a **SQL corpus**: synthetic data
-for four domains (retail, finance, logistics, healthcare claims) and 42 moderate-to-complex SQL cases, each with a hand-written
+for four domains (retail, finance, logistics, healthcare claims) and 64 moderate-to-complex SQL cases (42 Snowflake, 11 PostgreSQL, 11 Oracle), each with a hand-written
 DuckDB oracle and a stored expected result. Use it to check that conversion works for the kind of SQL you have, in **your own**
 Spark and Iceberg setup, before you trust any generated PySpark with real data.
 
@@ -145,8 +145,9 @@ Spark and Iceberg setup, before you trust any generated PySpark with real data.
 script** (the same code path as `sql2iceberg pyspark`, in `auto` and `mixed` modes) on local Spark with Iceberg tables, and compares
 the rows with the expected result. Two things are replaced: the JDBC copy from your source database (the seed tables are already
 in Iceberg), and row order for the script path (a table has no order). It does not run `run_all.py` or scripts that depend on other
-scripts. Expected results come from DuckDB plus documented Snowflake behaviour, not from a live Snowflake account, and Snowflake is
-the only source dialect in the corpus today. A pass means "this construct converts and runs correctly on this data". It does not
+scripts. Expected results come from DuckDB plus the documented behaviour of the source dialect, not from a live Snowflake, PostgreSQL or Oracle
+server. MySQL and SQL Server have no cases yet. Thirteen cases are recorded as known gaps (strict xfail): constructs where the converter does not
+yet give the right answer, several of them without any warning (see [Known gaps](https://github.com/jey1987-cmd/sql2iceberg/blob/main/tests/corpus/README.md#known-gaps-the-13-xfail-cases)). A pass means "this construct converts and runs correctly on this data". It does not
 replace the final check on your own data (step 5).
 
 **1. Get the corpus.** It is in the source repository (and the sdist), not in the pip wheel.
@@ -170,6 +171,9 @@ pytest tests/corpus -m "not spark"                          # seconds: data and 
 | `LATERAL FLATTEN` over JSON | `retail/flatten_purchase_lines`, `logistics/flatten_telemetry_payload` |
 | Pivots, percentiles, top-N per group | `finance/fee_pivot_by_currency`, `healthcare_claims/claim_cost_percentiles`, `retail/top_customers_by_region` |
 | Correlated subqueries, set operations | `finance/peer_outliers_correlated`, `retail/segments_set_ops` |
+| PostgreSQL: `DISTINCT ON`, `FILTER`, `string_agg`, `AT TIME ZONE`, `percentile_cont`, `LATERAL` | `finance/pg_distinct_on_monthly_fees`, `healthcare_claims/pg_string_agg_claim_codes`, `logistics/pg_at_time_zone_local_deliveries`, `finance/pg_percentile_lateral_top3` |
+| Oracle: `NVL`/`DECODE`, `LISTAGG`, `MINUS`/`INTERSECT`, `MONTHS_BETWEEN` | `finance/ora_nvl_decode_top_amounts`, `retail/ora_listagg_status_trail`, `logistics/ora_set_ops_lane_overlap`, `finance/ora_months_between_tenure` |
+| Constructs that do not convert correctly yet (check yours): Oracle `ROWNUM`, `(+)`, `\|\|` with NULL, `ADD_MONTHS`, `TRUNC(n, d)`; PostgreSQL `::numeric`, integer `/`, `EXTRACT(DOW/EPOCH)`, `generate_series` in FROM, `jsonb_array_elements` | the 13 xfail cases, see [Known gaps](https://github.com/jey1987-cmd/sql2iceberg/blob/main/tests/corpus/README.md#known-gaps-the-13-xfail-cases) |
 | Time zones and daylight saving | `logistics/events_per_local_day_dst`, `logistics/on_time_local_sla` |
 | Coverage gaps, reversals, claims-style logic | `healthcare_claims/eligibility_gaps`, `healthcare_claims/net_paid_after_reversals` |
 
