@@ -1,0 +1,25 @@
+format_version: 1
+id: ora_concat_null_address
+domain: retail
+source_dialect: oracle
+complexity: L2
+constructs:
+- concatenation operator with NULL operand
+- LENGTH
+- COUNT DISTINCT on expression
+- SUM
+- ROW_NUMBER dedup in inline view
+- GROUP BY
+- ORDER BY NULLS LAST
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: Oracle || treats a NULL operand as an empty string; the converted SQL keeps || (NULL propagates in Spark), so labels of customers without address_line2 become NULL and drop out of COUNT(DISTINCT) and SUM(LENGTH); the converter raises no flag
+notes:
+- 'In Oracle, concatenating a NULL (or empty string, which is NULL) with another operand returns the other operand: city || '', '' || NULL is ''city, '' (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Concatenation-Operator.html). In Spark SQL, || returns NULL when any operand is NULL (https://spark.apache.org/docs/latest/api/sql/index.html#concat); the Oracle behaviour needs concat_ws or COALESCE.'
+- address_line2 holds NULL in about half of the rows and the empty string in a few; Oracle would store both as NULL, and for this query both give the same label ('city, '). The oracle uses DuckDB concat(), which skips NULLs, to reproduce the Oracle result.
+- A label is never NULL in Oracle, so COUNT(DISTINCT label) counts one label per distinct city/second-line pair including the 'city, ' labels, and SUM(LENGTH(label)) counts all customers; with NULL-propagating concatenation both would silently drop every customer without a second address line.
+- city is never NULL or empty (checked), and region may be NULL (NULLS LAST is stated).
+- The latest row per customer comes from ROW_NUMBER(); the oracle uses arg_max.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).

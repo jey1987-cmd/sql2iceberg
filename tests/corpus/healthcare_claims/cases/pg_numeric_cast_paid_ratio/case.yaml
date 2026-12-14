@@ -1,0 +1,24 @@
+format_version: 1
+id: pg_numeric_cast_paid_ratio
+domain: healthcare_claims
+source_dialect: postgres
+complexity: L2
+constructs:
+- CTE
+- DISTINCT ON dedup
+- ::numeric cast
+- NULLIF
+- ROUND
+- SUM
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: '::numeric (no precision) is converted to CAST(... AS DECIMAL), which Spark reads as DECIMAL(10,0): the cents are rounded away (paid 498025 instead of 498025.07); only the generic DIVIDE review flag is raised'
+notes:
+- 'In PostgreSQL, ::numeric without precision and scale is an unconstrained NUMERIC: it keeps every digit (https://www.postgresql.org/docs/current/datatype-numeric.html). The paid and allowed sums have cents, and the ratio is rounded to 2 places, so any conversion that narrows the type changes the answer.'
+- 'The oracle needs no cast: DuckDB sums DECIMAL(14,2) exactly. The ratio is a DOUBLE in DuckDB; the three ratios are not near a rounding tie (checked: the closest is 0.0005 away from one), so ROUND(…, 2) gives the same value as PostgreSQL''s exact NUMERIC rounding.'
+- 'Spark has no unconstrained decimal: CAST(x AS DECIMAL) means DECIMAL(10,0), which rounds cents away (https://spark.apache.org/docs/latest/sql-ref-datatypes.html).'
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

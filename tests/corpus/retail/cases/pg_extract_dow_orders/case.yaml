@@ -1,0 +1,23 @@
+format_version: 1
+id: pg_extract_dow_orders
+domain: retail
+source_dialect: postgres
+complexity: L2
+constructs:
+- EXTRACT DOW
+- ::int cast
+- COUNT
+- SUM
+- WHERE NOT soft delete
+- GROUP BY ordinal
+- ORDER BY ordinal
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: 'EXTRACT(DOW FROM ts) is passed through unchanged: in Spark DOW is 1 for Sunday, in PostgreSQL 0, so every weekday number is one too high; the converter raises no flag'
+notes:
+- In PostgreSQL, EXTRACT(DOW FROM ts) counts Sunday as 0 and Saturday as 6 (https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-EXTRACT); ISODOW is the Monday = 1 .. Sunday = 7 form. DuckDB dayofweek also has Sunday = 0 (https://duckdb.org/docs/stable/sql/functions/date).
+- 'In Spark SQL the DOW field of EXTRACT is the same as dayofweek: Sunday = 1 .. Saturday = 7 (https://spark.apache.org/docs/latest/api/sql/index.html#extract). The number is therefore one higher than PostgreSQL''s for every weekday, so the groups carry different labels and any later filter such as dow IN (0, 6) for weekends selects other days.'
+- order_ts has no time zone, so the weekday does not depend on a zone. shipping_fee is DECIMAL(8,2) and exact; no column here is NULL (checked), so no NULL ordering matters.
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

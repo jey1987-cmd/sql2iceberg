@@ -1,0 +1,22 @@
+format_version: 1
+id: ora_add_months_month_end
+domain: finance
+source_dialect: oracle
+complexity: L2
+constructs:
+- ADD_MONTHS
+- LAST_DAY
+- WHERE on LAST_DAY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: 'Spark add_months keeps the day number and does not move a last-day-of-month input to the last day of the result month: 2022-04-30 + 1 month is 2022-05-30 in Spark and 2022-05-31 in Oracle; the converter raises no flag'
+notes:
+- 'Oracle ADD_MONTHS: if the date is the last day of its month, or the resulting month is shorter than the day number, the result is the last day of the resulting month (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ADD_MONTHS.html). So ADD_MONTHS(DATE ''2022-04-30'', 1) is 2022-05-31.'
+- 'Spark add_months keeps the day number and clamps it to the end of a shorter month, but does not move a last-day input to the last day of a longer month: add_months(''2022-04-30'', 1) is 2022-05-30 (https://spark.apache.org/docs/latest/api/sql/index.html#add_months). The two agree for every other account opened on a month end in the seed data (31st of a month followed by a shorter month, or a leap-day clamp) and differ for the account opened on 2022-04-30, which is why the filter selects month-end accounts only.'
+- The seed data has 8 accounts opened on a month end; exactly one of them (2022-04-30) falls on a day number below 31, the case where the two rules differ (checked).
+- The oracle writes the Oracle rule out with last_day() and date + INTERVAL n MONTH, and casts back to DATE because DuckDB returns a TIMESTAMP for date + interval.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).
+- 'NULL ordering: Oracle puts NULLs last on ASC and first on DESC by default (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

@@ -1,0 +1,21 @@
+format_version: 1
+id: ora_rownum_top_claims
+domain: healthcare_claims
+source_dialect: oracle
+complexity: L2
+constructs:
+- ROWNUM
+- ORDER BY in inline view
+- ROW_NUMBER dedup in inline view
+- ORDER BY NULLS LAST
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: Oracle ROWNUM has no Spark equivalent; the converter reports it as unsupported (ROWNUM)
+notes:
+- ROWNUM numbers rows as they are produced, so the usual top-N idiom is an ordered inline view with WHERE ROWNUM <= n outside it (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ROWNUM-Pseudocolumn.html). Spark has no ROWNUM; the equivalent is LIMIT n on the ordered query, or ROW_NUMBER() OVER (...) filtered to <= n.
+- sql2iceberg flags ROWNUM as unsupported (it would otherwise pass it to Spark, which has no such column), so this case is expected to stay xfail until a ROWNUM rewrite exists.
+- The order is total (paid_amount DESC NULLS LAST, then claim_id), so the ten rows are well defined. paid_amount is a DECIMAL and exact.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).
+- 'NULL ordering: Oracle puts NULLs last on ASC and first on DESC by default (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

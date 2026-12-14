@@ -1,0 +1,28 @@
+format_version: 1
+id: pg_jsonb_array_elements_cart
+domain: retail
+source_dialect: postgres
+complexity: L3
+constructs:
+- multi-CTE
+- DISTINCT ON dedup
+- jsonb_array_elements in FROM (implicit LATERAL)
+- -> operator
+- ->> operator
+- ::int cast
+- JOIN
+- COUNT DISTINCT
+- SUM
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: jsonb_array_elements is emitted unchanged, which Spark does not have, and the implicit lateral reference to e.payload in the comma join is not valid in Spark; the converter only flags VARIANT_PATH for review
+notes:
+- jsonb_array_elements(jsonb) expands a JSON array into one row per element; in the FROM list it is an implicit LATERAL join to the preceding table, and a NULL or empty array produces no rows (https://www.postgresql.org/docs/current/functions-json.html, https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-TABLEFUNCTIONS). This is why payloads of '{}' and '{"items":[]}' simply drop out.
+- DuckDB unnests a JSON[] (https://duckdb.org/docs/stable/data/json/json_functions); an empty or NULL list adds no rows there either.
+- 'Both sides join on sku: products.sku is unique (checked), so no row is multiplied. qty is a small integer in every non-empty items array.'
+- Retransmitted events (same event_id) are reduced to the first row by (event_ts, event_row_id).
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

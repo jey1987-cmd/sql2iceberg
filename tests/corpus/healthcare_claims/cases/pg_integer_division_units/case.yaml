@@ -1,0 +1,24 @@
+format_version: 1
+id: pg_integer_division_units
+domain: healthcare_claims
+source_dialect: postgres
+complexity: L2
+constructs:
+- integer division
+- SUM
+- COUNT
+- CASE WHEN
+- NULLIF
+- GROUP BY
+- HAVING
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: PostgreSQL integer division truncates, but the converted SQL uses Spark /, which returns a double (2.3768... instead of 2); only the generic DIVIDE (division by zero) review flag is raised, nothing about integer division
+notes:
+- In PostgreSQL, dividing two integer types gives an integer, truncated toward zero (https://www.postgresql.org/docs/current/functions-math.html). SUM(int) is bigint and COUNT(*) is bigint, so both columns are whole numbers. In Spark SQL, / always returns a double (https://spark.apache.org/docs/latest/sql-ref-ansi-compliance.html); integer division is the div operator.
+- 'units and the paid flag are never negative and the totals are positive, so truncation toward zero and flooring agree: DuckDB // is used in the oracle (https://duckdb.org/docs/stable/sql/functions/numeric).'
+- Only procedure codes with at least 100 live lines are kept, so every group has a non-zero count.
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

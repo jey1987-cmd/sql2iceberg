@@ -1,0 +1,23 @@
+format_version: 1
+id: pg_epoch_transit_hours
+domain: logistics
+source_dialect: postgres
+complexity: L2
+constructs:
+- EXTRACT EPOCH
+- timestamptz subtraction
+- AVG
+- MAX
+- ROUND
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: EXTRACT(EPOCH FROM interval) is passed through unchanged and Spark cannot extract EPOCH from an interval (INVALID_EXTRACT_FIELD); only the generic DIVIDE review flag is raised
+notes:
+- timestamptz minus timestamptz is an interval in PostgreSQL, and EXTRACT(EPOCH FROM interval) is its total length in seconds (https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-EXTRACT). The oracle subtracts epoch() values instead.
+- Both timestamps are absolute instants, so the result does not depend on a time zone. No daylight-saving adjustment applies to an interval of seconds.
+- 'ROUND(avg, 1) in PostgreSQL rounds NUMERIC half away from zero; DuckDB rounds the DOUBLE average. The four averages and four maxima are not near a rounding tie at one decimal (checked: the closest is about 14 seconds away), so the two agree.'
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

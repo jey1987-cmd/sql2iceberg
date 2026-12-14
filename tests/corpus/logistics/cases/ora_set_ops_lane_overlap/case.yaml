@@ -1,0 +1,23 @@
+format_version: 1
+id: ora_set_ops_lane_overlap
+domain: logistics
+source_dialect: oracle
+complexity: L3
+constructs:
+- multi-CTE
+- MINUS
+- INTERSECT
+- UNION ALL
+- inline views
+- string literal column
+- ORDER BY ordinal
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- MINUS is Oracle's name for EXCEPT; like INTERSECT and UNION it removes duplicate rows, while UNION ALL keeps them (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/The-UNION-ALL-INTERSECT-MINUS-Operators.html). Spark SQL calls it EXCEPT (DISTINCT) and also accepts MINUS.
+- 'The inputs are already DISTINCT lane keys with no NULLs (checked: carrier and depot ids are never NULL), so NULL handling in set operators, where two NULLs count as equal, does not matter.'
+- 'On the seed data the three groups are non-empty: 7 express-only, 4 freight-only and 29 shared lanes (checked), so the case exercises all three branches.'
+- ORDER BY 1, 2, 3, 4 sorts the UNION ALL result by the output columns by position. The oracle gets the same three groups from a full outer join, a different method.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).

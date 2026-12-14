@@ -1,0 +1,27 @@
+format_version: 1
+id: pg_distinct_on_monthly_fees
+domain: finance
+source_dialect: postgres
+complexity: L3
+constructs:
+- multi-CTE
+- DISTINCT ON dedup
+- FILTER (WHERE) aggregates
+- date_trunc
+- ::date cast
+- COUNT DISTINCT
+- COALESCE
+- GROUP BY ordinal
+- ORDER BY ordinal
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- DISTINCT ON (txn_id) with ORDER BY txn_id, loaded_at DESC, txn_row_id DESC keeps one row per txn_id (https://www.postgresql.org/docs/current/sql-select.html#SQL-DISTINCT). txn_row_id is unique, so the pick is deterministic. The oracle uses arg_max over (loaded_at, txn_row_id) instead.
+- The soft-delete and status filters run in a later CTE, after the dedup, so an older row of a deleted or non-posted transaction cannot come back.
+- FILTER (WHERE ...) on an aggregate is standard SQL in PostgreSQL 9.4+ (https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-AGGREGATES) and in DuckDB (https://duckdb.org/docs/stable/sql/query_syntax/filter). Spark SQL accepts it too.
+- date_trunc('month', ts) on a TIMESTAMP returns a TIMESTAMP in PostgreSQL (https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-TRUNC); both sides cast the result to DATE.
+- COUNT(*) FILTER (WHERE fee_amount IS NOT NULL) equals COUNT(fee_amount); the oracle uses the second form.
+- SUM of NUMERIC(14,2) stays exact in PostgreSQL, DuckDB (DECIMAL) and Spark (DECIMAL), so no tolerance is needed.
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

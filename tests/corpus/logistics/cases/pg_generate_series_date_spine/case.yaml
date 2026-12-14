@@ -1,0 +1,21 @@
+format_version: 1
+id: pg_generate_series_date_spine
+domain: logistics
+source_dialect: postgres
+complexity: L2
+constructs:
+- generate_series in FROM
+- INTERVAL
+- ::date cast
+- JOIN
+- ORDER BY ordinal
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: generate_series(...) AS g(d) in FROM is converted to FROM EXPLODE(SEQUENCE(...), _u(g)), which Spark cannot resolve (UNRESOLVED_ROUTINE _u); the converter does not flag it
+notes:
+- 'generate_series(start, stop, step) is a set-returning function; in FROM it yields one row per step (https://www.postgresql.org/docs/current/functions-srf.html). With date arguments it returns timestamps, hence the ::date casts. Both ends are included: 2024-02-26 to 2024-03-03 is 7 days, with the leap day 2024-02-29 and a month end in the middle.'
+- The oracle builds the same days with range() and date + integer, a different method; Spark's equivalent is explode(sequence(start, stop, interval 1 day)).
+- 'The day-of-week value is left out on purpose: PostgreSQL and Spark number it differently, and that has its own case (pg_extract_dow_orders).'
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

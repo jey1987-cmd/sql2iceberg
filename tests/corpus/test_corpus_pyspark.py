@@ -32,13 +32,14 @@ CASES = L.case_dirs()
 JDBC_PLACEHOLDER = "jdbc:snowflake://corpus.invalid/"  # never connected to: the JDBC copy is removed before the script runs
 
 
-def _params(modes=MODES):
+def _params(*, xfail=True):
+    """One parameter per case and mode. ``xfail=False`` leaves the xfail mark off (see the offline test below)."""
     out = []
     for case_dir in CASES:
         case = L.load_case(case_dir)
-        for mode in modes:
+        for mode in MODES:
             marks = []
-            if case.get("expected_outcome") == "xfail":
+            if xfail and case.get("expected_outcome") == "xfail":
                 marks.append(pytest.mark.xfail(reason=case["xfail_reason"], strict=True))
             out.append(pytest.param(case_dir, mode, id=f"{case['domain']}/{case['id']}-{mode}", marks=marks))
     return out
@@ -90,11 +91,20 @@ def _without_jdbc_copy(script: str) -> str:
 
 
 # ------------------------------------------------------------------ offline: every case generates a valid script
-@pytest.mark.parametrize("case_dir,mode", _params())
+@pytest.mark.parametrize("case_dir,mode", _params(xfail=False))
 def test_script_is_generated_and_compiles(case_dir, mode, tmp_path):
-    """No Spark needed: the script generates, is valid Python, and reads only tables that exist in the domain schema."""
+    """No Spark needed: the script generates, is valid Python, and reads only tables that exist in the domain schema.
+
+    A case that is xfail because the converter reports a construct as unsupported cannot generate a script: that is the
+    expected outcome. A case that is xfail because it returns different rows still generates a script and is checked here.
+    """
     case = L.load_case(case_dir)
-    script, report = _generate(case_dir, mode, tmp_path, namespace=case["domain"], warehouse=str(tmp_path / "wh"))
+    try:
+        script, report = _generate(case_dir, mode, tmp_path, namespace=case["domain"], warehouse=str(tmp_path / "wh"))
+    except pytest.fail.Exception:
+        if case.get("expected_outcome") == "xfail":
+            pytest.xfail(case["xfail_reason"])
+        raise
     compile(script, f"{case['id']}_pyspark.py", "exec")
     assert script.rstrip().endswith("spark.stop()")
     known = set(L.load_schema(case["domain"])["tables"])

@@ -1,0 +1,28 @@
+format_version: 1
+id: ora_months_between_tenure
+domain: finance
+source_dialect: oracle
+complexity: L2
+constructs:
+- MONTHS_BETWEEN
+- LAST_DAY
+- NVL
+- DATE literal
+- AVG
+- MAX
+- ROUND
+- CASE WHEN
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'Oracle MONTHS_BETWEEN(d1, d2): if both dates have the same day of the month, or both are last days of their months, the result is a whole number; otherwise the fraction is computed on a 31-day month (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/MONTHS_BETWEEN.html). Spark months_between follows the same rule (https://spark.apache.org/docs/latest/api/sql/index.html#months_between) but rounds to 8 decimals by default, which is why the maximum is rounded to 4 places and a 1e-9 relative tolerance is set.'
+- The inputs are DATE values (no time of day), so the time-of-day part of the Oracle rule does not apply.
+- 'ROUND(AVG(...), 3) and ROUND(MAX(...), 4): the four averages are not within 1e-6 of a rounding tie (checked), so the 8-digit rounding inside Spark cannot change them.'
+- LAST_DAY(date) is the last day of that month in Oracle (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/LAST_DAY.html) and in Spark and DuckDB.
+- DATE '2025-06-30' is an ANSI date literal, valid in Oracle, Spark and DuckDB.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).
+- 'NULL ordering: Oracle puts NULLs last on ASC and first on DESC by default (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

@@ -1,0 +1,5 @@
+service_level,delivered,avg_transit_hours,max_transit_hours
+economy,194,43.7,115.2
+express,204,45.1,116.4
+freight,205,42.4,93.6
+standard,215,41.9,116.3

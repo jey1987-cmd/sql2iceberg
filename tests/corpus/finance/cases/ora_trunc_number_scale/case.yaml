@@ -1,0 +1,23 @@
+format_version: 1
+id: ora_trunc_number_scale
+domain: finance
+source_dialect: oracle
+complexity: L2
+constructs:
+- TRUNC(number, n)
+- ROW_NUMBER dedup in inline view
+- SUM
+- COUNT
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: 'TRUNC(number, 1) is converted to CAST(x AS BIGINT): the scale argument is dropped (finding DROPPED, status review) and every amount is cut to a whole number'
+notes:
+- TRUNC(n, m) on a number cuts the value to m decimal places toward zero (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/TRUNC-number.html). Spark has no two-argument numeric trunc (its trunc() is for dates); the equivalent is truncation through a DECIMAL cast or floor/ceil arithmetic.
+- Negative amounts are present, so truncation toward zero (not floor) matters; the oracle's trunc(x * 10) / 10 truncates toward zero as Oracle does.
+- Both sums are exact DECIMAL values in every engine, so no tolerance is needed.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).
+- 'NULL ordering: Oracle puts NULLs last on ASC and first on DESC by default (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

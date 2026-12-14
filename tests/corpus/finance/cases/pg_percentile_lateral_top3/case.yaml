@@ -1,0 +1,25 @@
+format_version: 1
+id: pg_percentile_lateral_top3
+domain: finance
+source_dialect: postgres
+complexity: L3
+constructs:
+- multi-CTE
+- DISTINCT ON dedup
+- percentile_cont WITHIN GROUP
+- CROSS JOIN LATERAL
+- subquery LIMIT
+- ROW_NUMBER window
+- JOIN
+- HAVING
+- ORDER BY
+order_sensitive: true
+float_tolerance: 1.0e-09
+shared_parser: false
+expected_outcome: pass
+notes:
+- 'percentile_cont(0.5) WITHIN GROUP (ORDER BY amount) is the continuous median: with an even count it is the mean of the two middle values (https://www.postgresql.org/docs/current/functions-aggregate.html). Its result type is double precision, so the comparison uses a relative tolerance of 1e-9. DuckDB quantile_cont interpolates the same way (https://duckdb.org/docs/stable/sql/functions/aggregates); the oracle casts the DECIMAL amount to DOUBLE first.'
+- CROSS JOIN LATERAL (subquery with ORDER BY ... LIMIT 3) is the PostgreSQL way to take the top rows per group (https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL). The oracle ranks with ROW_NUMBER and joins back, a different method with the same rows.
+- Ties on amount are broken by txn_id, so the three rows and their rank_no are unique.
+- Accounts need at least 15 posted transactions; this keeps the output to the busier accounts and makes the median a mean of two values for about half of them.
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

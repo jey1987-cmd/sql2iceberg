@@ -1,0 +1,22 @@
+format_version: 1
+id: pg_string_agg_claim_codes
+domain: healthcare_claims
+source_dialect: postgres
+complexity: L2
+constructs:
+- string_agg ORDER BY
+- string_agg DISTINCT ORDER BY
+- GROUP BY
+- HAVING
+- SUM
+- COUNT
+- ORDER BY NULLS LAST
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- string_agg(expr, delimiter ORDER BY ...) is the PostgreSQL ordered aggregate (https://www.postgresql.org/docs/current/functions-aggregate.html). NULL inputs are skipped. DuckDB has the same syntax (https://duckdb.org/docs/stable/sql/functions/aggregates). Spark has no ordered string_agg; sql2iceberg rewrites it to a sorted collect_list plus array_join.
+- Within a claim, (claim_id, line_no) is unique among live lines, so the order of the code list is fully determined (checked on the seed data).
+- DISTINCT with ORDER BY is allowed in PostgreSQL because the ORDER BY expression is the aggregated argument.
+- The ORDER BY keys are the sum of paid amounts (DECIMAL, exact) and claim_id, with NULLS LAST stated, so ties and NULL sums are ordered the same way everywhere.

@@ -1,0 +1,16 @@
+txn_id,account_id,channel_ccy,type_code,fee_flag,fee,amount
+2502,1,atm:JPY,O,nofee,0.00,237000.00
+2023,1,branch:JPY,O,nofee,0.00,209100.00
+2976,120,wire:JPY,O,nofee,0.00,206100.00
+2092,1,wire:JPY,O,nofee,0.00,191100.00
+1815,79,card:JPY,O,nofee,0.00,150000.00
+478,1,online:JPY,O,nofee,0.00,136200.00
+116,10,atm:JPY,O,nofee,0.00,133200.00
+1949,1,atm:JPY,O,nofee,0.00,132600.00
+493,37,card:JPY,O,nofee,0.00,97500.00
+1956,1,branch:JPY,O,nofee,0.00,95700.00
+2574,1,card:JPY,O,nofee,0.00,91800.00
+2407,1,branch:JPY,O,nofee,0.00,85800.00
+265,1,card:JPY,O,nofee,0.00,74400.00
+933,1,card:JPY,O,nofee,0.00,65400.00
+1520,15,atm:JPY,O,nofee,0.00,58500.00

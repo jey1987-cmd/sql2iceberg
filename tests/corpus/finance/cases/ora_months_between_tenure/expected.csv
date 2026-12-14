@@ -1,0 +1,5 @@
+account_type,accounts,open_accounts,avg_tenure_months,max_tenure_months,first_month_end
+brokerage,39,38,29.747,41.7097,2022-01-31
+checking,84,77,30.294,41.6452,2022-01-31
+credit,52,43,27.08,40.4516,2022-02-28
+savings,45,40,31.229,41.1613,2022-01-31

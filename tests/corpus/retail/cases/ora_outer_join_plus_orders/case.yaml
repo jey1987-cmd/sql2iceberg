@@ -1,0 +1,24 @@
+format_version: 1
+id: ora_outer_join_plus_orders
+domain: retail
+source_dialect: oracle
+complexity: L2
+constructs:
+- (+) outer join operator
+- comma join
+- ROW_NUMBER dedup in inline view
+- COUNT DISTINCT
+- CASE WHEN
+- GROUP BY
+- ORDER BY NULLS LAST
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: 'the Oracle (+) outer join marker is dropped (finding DROPPED) and the query runs as an inner join: customers without a delivered order disappear and the counts fall (24 customers instead of 96 in East)'
+notes:
+- In Oracle's old join syntax, a (+) after a column of the right table keeps the left rows that have no match; a condition that carries (+) (here o.status(+) = 'delivered') belongs to the join, not to the WHERE, so it does not remove customers (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Joins.html). The ANSI form is LEFT JOIN ... ON c.customer_id = o.customer_id AND o.status = 'delivered'.
+- Because the status test is part of the join, customers without a delivered order stay in the result with o.order_id NULL; they are counted separately in the last column. Read as an inner join, that column would be 0 and customers who never had a delivered order would vanish from the counts.
+- The latest row per customer comes from ROW_NUMBER() (the table also holds late-arriving duplicates); the oracle uses arg_max. region is NULL for some customers, and NULLS LAST is stated.
+- Customers with a NULL customer_id do not exist (checked), and orders.customer_id has no NULLs.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).

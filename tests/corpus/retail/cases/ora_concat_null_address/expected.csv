@@ -1,0 +1,6 @@
+region,customers,address_labels,label_chars
+East,94,45,1219
+North,84,34,1124
+South,82,33,1049
+West,77,33,1044
+\N,12,9,153

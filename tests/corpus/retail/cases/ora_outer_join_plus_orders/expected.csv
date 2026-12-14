@@ -1,0 +1,6 @@
+region,customers,delivered_orders,customers_without_delivered
+East,96,92,72
+North,89,129,60
+South,84,52,58
+West,79,83,53
+\N,12,24,9

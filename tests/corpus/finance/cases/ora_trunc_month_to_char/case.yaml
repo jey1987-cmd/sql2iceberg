@@ -1,0 +1,23 @@
+format_version: 1
+id: ora_trunc_month_to_char
+domain: finance
+source_dialect: oracle
+complexity: L2
+constructs:
+- TRUNC(timestamp, 'MM')
+- TO_CHAR date format
+- ROW_NUMBER dedup in inline view
+- SUM
+- COUNT
+- GROUP BY
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- TRUNC(datetime, 'MM') truncates to the first day of the month and returns a DATE (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/TRUNC-date.html). Spark trunc(x, 'MONTH') returns a DATE and accepts a timestamp, which is converted to a date first.
+- TO_CHAR(ts, 'YYYY-MM') is a date format model (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Format-Models.html); the oracle uses strftime('%Y-%m').
+- txn_ts has no time zone, so the month boundaries are the same in every engine. SUM of DECIMAL(14,2) is exact.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).
+- 'NULL ordering: Oracle puts NULLs last on ASC and first on DESC by default (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

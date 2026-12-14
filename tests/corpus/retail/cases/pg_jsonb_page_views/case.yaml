@@ -1,0 +1,28 @@
+format_version: 1
+id: pg_jsonb_page_views
+domain: retail
+source_dialect: postgres
+complexity: L3
+constructs:
+- multi-CTE
+- DISTINCT ON dedup
+- ->> operator
+- split_part
+- ::int cast
+- LIKE
+- JOIN
+- COUNT DISTINCT
+- COALESCE
+- MAX
+- GROUP BY ordinal
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- In PostgreSQL, payload ->> 'key' on a jsonb column returns the value as text, or NULL when the key is missing (https://www.postgresql.org/docs/current/functions-json.html). The seed column is JSON text, which is what a jsonb column becomes when Spark reads it over JDBC. DuckDB json_extract_string also gives NULL for a missing key (https://duckdb.org/docs/stable/data/json/json_functions).
+- 'Some view payloads have no referrer key; COALESCE(referrer, ''direct'') names them. Only view events carry a page key (checked: all 1960 view events have ''/p/<number>'' pages, and no other event type has one).'
+- split_part(text, '/', 3) on '/p/41' returns '41' (https://www.postgresql.org/docs/current/functions-string.html); every page value matches ^/p/[0-9]+$ and every product id is between 1 and 60 (checked), so the int cast cannot fail and the LEFT JOIN finds a category for each row.
+- Retransmitted events (same event_id) are reduced to the first row by (event_ts, event_row_id), in the source with DISTINCT ON and in the oracle with arg_min.
+- The query has no time-zone or number-formatting dependency; list_price is DECIMAL(10,2) and MAX is exact.
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

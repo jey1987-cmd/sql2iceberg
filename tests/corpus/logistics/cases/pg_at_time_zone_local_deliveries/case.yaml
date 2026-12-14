@@ -1,0 +1,26 @@
+format_version: 1
+id: pg_at_time_zone_local_deliveries
+domain: logistics
+source_dialect: postgres
+complexity: L3
+constructs:
+- multi-CTE
+- dim_date calendar spine
+- AT TIME ZONE
+- EXTRACT HOUR
+- ::date cast
+- LEFT JOIN
+- FILTER (WHERE) aggregates
+- COALESCE
+- SUM
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- delivered_ts is TIMESTAMPTZ, an absolute instant. In PostgreSQL, timestamptz AT TIME ZONE 'zone' returns the wall-clock TIMESTAMP in that zone (https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-ZONECONVERT). The oracle uses DuckDB timezone('America/New_York', ts), which does the same (https://duckdb.org/docs/stable/sql/functions/timestamptz).
+- The window 2024-03-01..2024-03-20 contains the US spring-forward change on 2024-03-10 (UTC-5 to UTC-4), so the local day of a delivery depends on the zone rules, not on a fixed offset. Both engines use the IANA time zone database, and the Spark session time zone is UTC.
+- 'No result column is time-zone aware: only a DATE, an integer hour and counts leave the query, because PySpark hands timestamptz values back in the driver machine''s zone.'
+- The calendar comes from dim_date (one row per day). The oracle builds the same 20 days with range() and date + integer, a different method. The generate_series form of a date spine has its own case (pg_generate_series_date_spine).
+- COUNT(dl.shipment_id), not COUNT(*), so a day with no delivery shows 0 and not 1 (the left join keeps one NULL row for it). SUM(weight_kg) is DECIMAL(9,3) and exact in every engine.
+- 'NULL ordering: PostgreSQL puts NULLs last on ASC and first on DESC by default (https://www.postgresql.org/docs/current/queries-order.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

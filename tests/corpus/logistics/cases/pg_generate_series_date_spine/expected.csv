@@ -1,0 +1,8 @@
+day,is_weekend,is_month_end
+2024-02-26,false,false
+2024-02-27,false,false
+2024-02-28,false,false
+2024-02-29,false,true
+2024-03-01,false,false
+2024-03-02,true,false
+2024-03-03,true,false

@@ -1,0 +1,23 @@
+format_version: 1
+id: ora_keep_dense_rank_last
+domain: finance
+source_dialect: oracle
+complexity: L3
+constructs:
+- KEEP (DENSE_RANK FIRST/LAST)
+- ROW_NUMBER dedup in inline view
+- GROUP BY
+- MAX
+- COUNT
+- ORDER BY
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: xfail
+xfail_reason: KEEP (DENSE_RANK FIRST|LAST ORDER BY ...) has no Spark equivalent; the converter reports it as unsupported (SPARK_PARSE)
+notes:
+- aggregate KEEP (DENSE_RANK FIRST|LAST ORDER BY ...) applies the aggregate only to the rows that rank first or last in the given order (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html, https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/LAST.html). With ORDER BY (txn_ts, txn_id), a unique key, one row ranks last, so MAX returns that row's value. The oracle uses arg_min and arg_max.
+- Spark has no KEEP clause; the usual rewrite is a ROW_NUMBER() window or max_by/min_by. sql2iceberg reports the construct as unsupported, so this case is expected to stay xfail until a rewrite exists.
+- txn_ts is never NULL (checked), so the NULL placement of the DENSE_RANK order does not matter.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).
+- 'NULL ordering: Oracle puts NULLs last on ASC and first on DESC by default (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'

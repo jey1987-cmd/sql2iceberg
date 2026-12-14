@@ -1,0 +1,28 @@
+format_version: 1
+id: ora_listagg_status_trail
+domain: retail
+source_dialect: oracle
+complexity: L3
+constructs:
+- multi-CTE
+- LISTAGG WITHIN GROUP
+- SUBSTR
+- ROW_NUMBER dedup in inline view
+- HAVING
+- JOIN
+- CAST AS DATE
+- FETCH FIRST n ROWS ONLY
+- MIN
+- MAX
+order_sensitive: true
+float_tolerance: 0.0
+shared_parser: false
+expected_outcome: pass
+notes:
+- LISTAGG(expr, delimiter) WITHIN GROUP (ORDER BY ...) is Oracle's ordered string aggregate (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/LISTAGG.html). The order is (order_ts, order_id) and order_id is unique, so the trail is fully determined. Spark has no LISTAGG with an ordering; sql2iceberg rewrites it to a sorted collect_list plus array_join.
+- 14 customers have between seven and twelve live orders (checked). The upper bound keeps every trail short; a few customers have hundreds of orders, and LISTAGG fails in Oracle when the result passes 4000 bytes. The output keeps the first 10 by order count, with ties broken by customer_id.
+- Oracle has no QUALIFY, so the latest customer row comes from ROW_NUMBER() in an inline view; the oracle uses arg_max over (loaded_at, customer_row_id).
+- first_order and last_order are TIMESTAMP columns without time zone and are cast to DATE (not TRUNC, which Spark reads differently for timestamps).
+- The status column has no NULLs (checked), so no LISTAGG element is skipped and the trail length equals the order count.
+- Oracle SQL here uses BOOLEAN columns (Oracle Database 23ai and later, https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/Data-Types.html) because the seed tables have boolean flags; older releases would store the flag as NUMBER(1) or CHAR(1).
+- 'NULL ordering: Oracle puts NULLs last on ASC and first on DESC by default (https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html); DuckDB puts them last on both (https://duckdb.org/docs/stable/sql/query_syntax/orderby). Every ORDER BY here is on non-null columns or states NULLS explicitly, so the default is not relied on.'
