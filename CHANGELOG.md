@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/). While the version is below 1.0, minor releases may change behaviour.
 
+## [Unreleased]
+
+### Added
+- Corpus tests for the generated PySpark scripts (`tests/corpus/test_corpus_pyspark.py`): each of the 42 cases is generated through the same path as
+  `sql2iceberg pyspark`, in `auto` and `mixed` modes, run on Spark with Iceberg tables, and compared with the DuckDB oracle result. Offline
+  checks run without Spark. A CI job runs the whole corpus.
+- README: "Validate before you migrate" (how to pick corpus cases, convert, and test), and a domain and case index in `tests/corpus/README.md`.
+
+### Changed
+- Corpus tests put the Iceberg jar on the driver classpath instead of `spark.jars`, which fails on Windows (`No FileSystem for scheme "C"`).
+
 ## [0.2.4] - 2026-12-13
 
 ### Changed

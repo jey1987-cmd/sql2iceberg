@@ -14,7 +14,7 @@
 Take the SQL in your code base, convert it to **PySpark**, persist the result as **Apache Iceberg** tables, expose those
 tables to **Snowflake, AWS (Glue/Athena) and GCP (BigQuery)**, and **validate** the migration.
 
-**Built for any SQL code base, tested end to end on Snowflake.** Snowflake, Postgres, MySQL, SQL Server and Oracle SQL are
+**Built for any SQL code base and any industry, tested end to end on Snowflake.** A bundled SQL corpus (retail, finance, logistics, healthcare claims; 42 complex cases) lets you [validate the conversion before you migrate](#validate-before-you-migrate-pick-a-corpus-convert-test). Snowflake, Postgres, MySQL, SQL Server and Oracle SQL are
 parsed and converted (any dialect SQLGlot supports can be added). The full path, source to Iceberg to three target platforms, was
 run against real Snowflake, AWS and Google Cloud accounts; the other databases are experimental.
 
@@ -44,6 +44,7 @@ your code ──detect──▶ SQL ──convert──▶ Spark SQL ──gener
 - [Install](#install)
 - [Environment dependencies (summary)](#environment-dependencies-summary)
 - [Quick start](#quick-start)
+- [Validate before you migrate: pick a corpus, convert, test](#validate-before-you-migrate-pick-a-corpus-convert-test)
 - [Python API](#python-api)
 - [Documentation](#documentation)
 - [Getting help and reporting problems](#getting-help-and-reporting-problems)
@@ -131,6 +132,80 @@ code, use `sql2iceberg convert path/to/code --out out`.
 
 Add `--trace trace.jsonl` to any command to record a timed trace of the run.
 Worked examples from real runs (configs, plans, results): [docs/examples.md](https://github.com/jey1987-cmd/sql2iceberg/blob/main/docs/examples.md).
+
+## Validate before you migrate: pick a corpus, convert, test
+
+Your SQL is not tied to one industry, and neither is the converter: the risky parts are constructs (window functions, `QUALIFY`,
+`MERGE`, `FLATTEN`, pivots, time zones, rounding), not business domains. The repository ships a **SQL corpus**: synthetic data
+for four domains (retail, finance, logistics, healthcare claims) and 42 moderate-to-complex SQL cases, each with a hand-written
+DuckDB oracle and a stored expected result. Use it to check that conversion works for the kind of SQL you have, in **your own**
+Spark and Iceberg setup, before you trust any generated PySpark with real data.
+
+**What this does and does not prove.** For every case the corpus runs both the converted Spark SQL and the **generated PySpark
+script** (the same code path as `sql2iceberg pyspark`, in `auto` and `mixed` modes) on local Spark with Iceberg tables, and compares
+the rows with the expected result. Two things are replaced: the JDBC copy from your source database (the seed tables are already
+in Iceberg), and row order for the script path (a table has no order). It does not run `run_all.py` or scripts that depend on other
+scripts. Expected results come from DuckDB plus documented Snowflake behaviour, not from a live Snowflake account, and Snowflake is
+the only source dialect in the corpus today. A pass means "this construct converts and runs correctly on this data". It does not
+replace the final check on your own data (step 5).
+
+**1. Get the corpus.** It is in the source repository (and the sdist), not in the pip wheel.
+
+```bash
+git clone https://github.com/jey1987-cmd/sql2iceberg && cd sql2iceberg
+pip install -e ".[spark]" duckdb pyyaml pyarrow pytest      # on Windows also: pip install tzdata
+pytest tests/corpus -m "not spark"                          # seconds: data and oracles are consistent, every case generates a script
+```
+
+**2. Pick a domain and cases.** Choose by the constructs your SQL uses, not by industry. Each case lists its constructs in
+`tests/corpus/<domain>/cases/<case>/case.yaml`; the full list is in [tests/corpus/README.md](https://github.com/jey1987-cmd/sql2iceberg/blob/main/tests/corpus/README.md).
+
+| If your SQL has | Start with |
+|---|---|
+| `QUALIFY` / `ROW_NUMBER` de-duplication | `retail/dedup_customers_latest`, `logistics/late_event_dedup` |
+| `MERGE`, slowly changing dimensions, incremental loads | `retail/scd2_merge`, `finance/merge_corrections`, `logistics/incremental_event_merge` |
+| Sessionization, funnels, cohorts | `retail/sessionization_funnel`, `retail/cohort_retention` |
+| Running totals, rolling windows, date spines | `finance/rolling_30d_outflow`, `retail/date_spine_moving_avg` |
+| As-of joins, interval joins | `finance/fx_asof_usd_totals`, `logistics/assignment_asof_join` |
+| `LATERAL FLATTEN` over JSON | `retail/flatten_purchase_lines`, `logistics/flatten_telemetry_payload` |
+| Pivots, percentiles, top-N per group | `finance/fee_pivot_by_currency`, `healthcare_claims/claim_cost_percentiles`, `retail/top_customers_by_region` |
+| Correlated subqueries, set operations | `finance/peer_outliers_correlated`, `retail/segments_set_ops` |
+| Time zones and daylight saving | `logistics/events_per_local_day_dst`, `logistics/on_time_local_sla` |
+| Coverage gaps, reversals, claims-style logic | `healthcare_claims/eligibility_gaps`, `healthcare_claims/net_paid_after_reversals` |
+
+**3. Run the corpus through the converter on your machine.** This needs Java 17 and an Iceberg Spark runtime jar that matches your Spark
+(see [environments](https://github.com/jey1987-cmd/sql2iceberg/blob/main/docs/environments.md)). Without the jar the Spark tests are skipped with a message saying so.
+
+```bash
+export ICEBERG_JAR=/path/to/iceberg-spark-runtime-4.1_2.13-1.12.0.jar     # PowerShell: $env:ICEBERG_JAR = "C:/path/to/iceberg-spark-runtime-4.1_2.13-1.12.0.jar"
+pytest tests/corpus -k retail                               # one domain, or one case: -k sessionization_funnel
+pytest tests/corpus                                         # everything, about 4 minutes
+```
+
+On Windows the Hadoop catalog needs `winutils.exe` (`HADOOP_HOME`); WSL or Linux avoids that.
+Each case runs twice on Spark: once as converted SQL (`test_converted_sql_matches_expected`) and once as the generated PySpark script
+(`test_generated_pyspark_matches_expected[...-auto|-mixed]`).
+
+Read the result like this: **passed** means the converted SQL and the generated script returned exactly the expected rows. **xfail** means a construct is known to
+be unsupported (the reason is printed; today `GENERATOR/SEQ4`). **failed** means the conversion gave a different answer. That is a real
+bug: do not edit `expected.csv`, [open an issue](#getting-help-and-reporting-problems).
+
+**4. Convert your own SQL and check it on sample data.** Convert, read the findings, then prove the Spark SQL on a small sample.
+
+```bash
+sql2iceberg convert path/to/your/sql --out out          # read out/ for every statement that needs attention
+sql2iceberg verify my_cases/monthly_revenue --iceberg   # runs one case folder on local Spark and Iceberg, compares with expected rows
+```
+
+A case folder is three files: `case.json` (the SQL, the table schemas, the expected-result schema, optional `"ordered"` and `"float_tolerance"`),
+the sample table CSVs, and `expected.csv`, the rows your original SQL returns on that same sample. Export it from your own database.
+Copy [examples/cases/qualify](https://github.com/jey1987-cmd/sql2iceberg/tree/main/examples/cases/qualify) as a template. For a bigger
+suite with an oracle and typed data, copy a folder from `tests/corpus/<domain>/cases/` instead.
+
+**5. Only then generate and run the PySpark jobs.** Follow the [Quick start](#quick-start): `sql2iceberg pyspark`, run on a small
+data slice first, then `sql2iceberg validate` to compare row counts, non-null counts and sums with the source.
+
+Everything in this section runs offline: no Snowflake account, no cloud, no model calls.
 
 ## Python API
 
