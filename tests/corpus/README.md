@@ -196,6 +196,7 @@ ICEBERG_JAR=/path/iceberg-spark-runtime-4.1_2.13-1.12.0.jar pytest tests/corpus 
 
 The Spark runs need Java 17 and a local Iceberg runtime jar (`ICEBERG_JAR`, or a jar in the repo's `jars/` folder);
 without one they are skipped with that reason. They are marked `spark`, so `pytest -m "not spark"` leaves them out.
+To run the tests on a corpus kept in another folder (for example one fetched from elsewhere), set `SQL2ICEBERG_CORPUS_DIR` to that folder's root (the one with the domain folders).
 Run `tests/corpus` on its own: if another test already started a Spark session without the corpus catalog, the Spark
 runs skip with a message saying so.
 
