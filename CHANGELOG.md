@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/). While the version is below 1.0, minor releases may change behaviour.
 
+## [0.2.7] - 2026-12-15
+
+### Added
+- `SQL2ICEBERG_CORPUS_DIR` selects the corpus folder for `tests/corpus`, so the corpus tests (offline checks and the Spark runs) can be run on a corpus fetched from another place. With the variable unset nothing changes. The installed package is not affected; this is for people running the tests from a source checkout or the sdist.
+
 ## [0.2.6] - 2026-12-13
 
 ### Added
