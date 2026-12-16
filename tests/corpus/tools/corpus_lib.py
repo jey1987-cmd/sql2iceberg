@@ -8,13 +8,15 @@ import csv
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import yaml
 
-CORPUS = Path(__file__).resolve().parent.parent
+# Set SQL2ICEBERG_CORPUS_DIR to run the corpus tests against a corpus in another folder (for example a fetched copy).
+CORPUS = Path(os.environ.get("SQL2ICEBERG_CORPUS_DIR") or Path(__file__).resolve().parent.parent).resolve()
 SUPPORTED_FORMAT = 1
 NULL_TOKEN = r"\N"
 
